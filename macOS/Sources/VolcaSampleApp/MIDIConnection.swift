@@ -1030,18 +1030,14 @@ final class MIDIConnection: ObservableObject {
     }
 
     private func sendWrite(_ request: VolcaWriteRequest) async throws -> [UInt8] {
-        guard let ports else { throw ConnectionError.message("The MIDI session is unavailable.") }
-        var reportedSpeed: Int32 = 0
-        let status = MIDIObjectGetIntegerProperty(ports.output.id, kMIDIPropertyMaxSysExSpeed, &reportedSpeed)
-        let speed = status == noErr && reportedSpeed > 0 ? Int(reportedSpeed) : VolcaWriteRequest.defaultSysExBytesPerSecond
-        record(String(format: "Sending %@ SysEx %02X (%d bytes), CoreMIDI rate %d B/s.", request.itemLabel, request.command.rawValue, request.bytes.count, speed))
-        let seconds = Int((Double(request.bytes.count) / Double(speed)).rounded(.up))
+        record(String(format: "Sending %@ SysEx %02X (%d bytes).", request.itemLabel, request.command.rawValue, request.bytes.count))
+        let seconds = Int(request.transmissionSeconds.rounded(.up))
         let detail = request.command == .pattern
             ? "Sending \(request.itemLabel) · \(formatBytes(request.bytes.count)) SysEx"
             : "Sending \(request.payloadLabel) · \(request.itemLabel) · \(formatBytes(request.bytes.count)) SysEx"
-        updateTransferDetail(seconds >= 5 ? detail + " · ~\(seconds) s at MIDI rate" : detail)
+        updateTransferDetail(seconds >= 5 ? detail + " · ~\(seconds) s" : detail)
         do {
-            let reply = try await exchange(bytes: request.bytes, timeoutMilliseconds: request.transmissionTimeoutMilliseconds(maximumBytesPerSecond: speed),
+            let reply = try await exchange(bytes: request.bytes, timeoutMilliseconds: request.transmissionTimeoutMilliseconds,
                                            maximumLength: 128, writeRequest: request, accepts: request.accepts)
             record(String(format: "%@ SysEx %02X replied with status %02X.", request.itemLabel.capitalized, request.command.rawValue, reply[6]))
             return reply
@@ -1151,11 +1147,11 @@ final class MIDIConnection: ObservableObject {
             pending = request
             // Allow a small protocol error reply, or the full expected data message.
             assembler = SysExAccumulator(maximumLength: max(128, maximumLength), expectedReply: expectedReply)
-            let status: OSStatus
+            var status = noErr
             if let writeRequest {
                 let id = request.id
                 let started = Date()
-                let transmission = SysExTransmission(bytes: bytes) { [weak self] remaining in
+                let transmission = SysExTransmission(bytes: bytes, bytesPerSecond: VolcaWriteRequest.bytesPerSecond) { [weak self] remaining in
                     Task { @MainActor in
                         self?.transmissionFinished(id: id, writeRequest: writeRequest, remaining: remaining, started: started)
                     }
@@ -1163,8 +1159,7 @@ final class MIDIConnection: ObservableObject {
                 activeTransmission = transmission
                 activeTransmissionID = id
                 isTransmittingSysEx = true
-                status = transmission.start(to: ports.output.id)
-                if status != noErr { releaseTransmission() }
+                transmission.start(from: output, to: ports.output.id)
             } else {
                 var list = MIDIPacketList()
                 status = withUnsafeMutablePointer(to: &list) { listPointer in
@@ -1212,10 +1207,9 @@ final class MIDIConnection: ObservableObject {
             return
         }
         updateTransferDetail("Waiting for Volca acknowledgement · \(writeRequest.itemLabel)")
-        // The instrument's acknowledgement period starts only when CoreMIDI has finished
-        // sending. On USB the driver can pace large messages at 3,125 bytes per second.
+        // The instrument's acknowledgement period starts only when the whole message is sent.
         timeout = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(VolcaWriteRequest.acknowledgementTimeoutMilliseconds))
+            try? await Task.sleep(for: .milliseconds(writeRequest.replyTimeoutMilliseconds))
             guard !Task.isCancelled, let self, self.pending?.id == id else { return }
             self.finishRequest(.failure(VolcaWriteError.acknowledgementTimeout(slot: writeRequest.index, command: writeRequest.command)))
         }

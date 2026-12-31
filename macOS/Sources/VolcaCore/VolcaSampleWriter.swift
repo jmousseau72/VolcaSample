@@ -15,14 +15,15 @@ public struct VolcaWriteRequest: Equatable, Sendable {
         }
     }
     public static let acknowledgementTimeoutMilliseconds = 10_000
-    public static let defaultSysExBytesPerSecond = 3_125
+    /// How fast long messages are sent over USB. A Volca Sample 2 took up to 65,900 bytes per second.
+    public static let bytesPerSecond = 40_000
+    public var transmissionSeconds: Double { Double(bytes.count) / Double(Self.bytesPerSecond) }
 
-    /// CoreMIDI may pace a long SysEx message at the MIDI 1.0 wire rate, even over USB.
-    /// This is a watchdog for transport completion. The ACK gets its own timer afterward.
-    public func transmissionTimeoutMilliseconds(maximumBytesPerSecond: Int) -> Int {
-        let rate = maximumBytesPerSecond > 0 ? min(maximumBytesPerSecond, Self.defaultSysExBytesPerSecond) : Self.defaultSysExBytesPerSecond
-        return 10_000 + Int((Double(bytes.count) * 1_500 / Double(rate)).rounded(.up))
-    }
+    /// This is a watchdog for sending the message. The ACK gets its own timer afterward.
+    public var transmissionTimeoutMilliseconds: Int { 10_000 + Int((transmissionSeconds * 1_500).rounded(.up)) }
+
+    /// A slower connection can still be passing on the end of a long message, down to a quarter of the speed.
+    public var replyTimeoutMilliseconds: Int { Self.acknowledgementTimeoutMilliseconds + Int((transmissionSeconds * 3_000).rounded(.up)) }
 
     public init(channel: UInt8, command: Command, sample: VolcaSample) throws {
         guard channel < 16, command != .pattern, sample.isEmpty || sample.hasAudio,
@@ -67,11 +68,23 @@ public struct VolcaWriteRequest: Equatable, Sendable {
         command == .pattern ? String(format: "pattern %02d", index + 1) : String(format: "slot %03d", index)
     }
 
+    /// The Volca can be busy for a moment after it stores or clears a sample. It has not
+    /// used a message that it answers this way, so the same one is sent again.
+    @MainActor
+    public func sendWhenReady(using send: VolcaSampleWriter.Send) async throws -> [UInt8] {
+        for attempt in 1...5 {
+            let reply = try await send(self)
+            guard accepts(reply), reply[6] == 0x24 else { return reply }
+            try await Task.sleep(for: .milliseconds(300 * attempt))
+        }
+        return try await send(self)
+    }
+
     /// A lost final ACK can be recovered by a subsequent exact readback.
     @MainActor
     func sendFinal(using send: VolcaSampleWriter.Send) async throws -> Bool {
         do {
-            try validate(await send(self))
+            try validate(await sendWhenReady(using: send))
             return true
         } catch VolcaWriteError.acknowledgementTimeout(let slot, let sentCommand) where slot == index && sentCommand == command {
             return false
@@ -157,7 +170,7 @@ public enum VolcaSampleWriter {
             let acknowledged: Bool
             if !sample.isEmpty {
                 // A nonempty header must be acknowledged before PCM can be sent.
-                try header.validate(await send(header))
+                try header.validate(await header.sendWhenReady(using: send))
                 let audio = try VolcaWriteRequest(channel: channel, command: .sampleAudio, sample: sample)
                 acknowledged = try await audio.sendFinal(using: send)
             } else {

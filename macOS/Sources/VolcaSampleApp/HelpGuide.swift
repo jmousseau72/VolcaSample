@@ -244,7 +244,7 @@ struct HelpTopic: Identifiable {
                 Entry("Discard…", "Puts staged items back to how they were last received or checked."),
             ]),
             Group("Timing", [
-                Entry("Long samples", "USB MIDI is slow. A three-second sample can take more than a minute."),
+                Entry("Long samples", "Every second of audio takes about two seconds to send, and a moment more to check."),
             ]),
         ]),
         HelpTopic("Files", "VolcaSample saves two kinds of file, and never overwrites one without you choosing to save.", [

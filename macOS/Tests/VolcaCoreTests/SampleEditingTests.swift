@@ -22,15 +22,33 @@ final class SampleEditingTests: XCTestCase {
         }
     }
 
-    func testLargeWriteWatchdogAllowsCoreMIDIPacing() throws {
+    func testLargeWriteTimeoutsAllowForTheSendingSpeed() throws {
         let source = try sample(150, "Long", [UInt8](repeating: 0, count: 93_750))
         let request = try VolcaWriteRequest(channel: 0, command: .sampleAudio, sample: source)
         XCTAssertEqual(request.bytes.count, 107_153)
-        let wireTime = Double(request.bytes.count) * 1000 / 3125
-        XCTAssertGreaterThan(Double(request.transmissionTimeoutMilliseconds(maximumBytesPerSecond: 3125)), wireTime)
-        XCTAssertEqual(request.transmissionTimeoutMilliseconds(maximumBytesPerSecond: 0), request.transmissionTimeoutMilliseconds(maximumBytesPerSecond: 3125))
-        XCTAssertGreaterThan(request.transmissionTimeoutMilliseconds(maximumBytesPerSecond: 1000), request.transmissionTimeoutMilliseconds(maximumBytesPerSecond: 3125))
-        XCTAssertEqual(VolcaWriteRequest.acknowledgementTimeoutMilliseconds, 10_000)
+        XCTAssertEqual(request.transmissionSeconds, 2.679, accuracy: 0.001)
+        XCTAssertGreaterThan(Double(request.transmissionTimeoutMilliseconds), request.transmissionSeconds * 1000 + 10_000)
+        XCTAssertGreaterThan(request.replyTimeoutMilliseconds, VolcaWriteRequest.acknowledgementTimeoutMilliseconds)
+    }
+
+    @MainActor
+    func testBusyVolcaIsAskedAgain() async throws {
+        let request = try VolcaWriteRequest(channel: 0, command: .sampleHeader, sample: .empty(slot: 7))
+        func reply(_ status: UInt8) -> [UInt8] { [0xF0, 0x42, 0x30, 0, 1, 0x2D, status, 0xF7] }
+        var replies = [reply(0x24), reply(0x24), reply(0x23)]
+        var sent = 0
+        let accepted = try await request.sendWhenReady { message in
+            XCTAssertEqual(message, request)
+            sent += 1
+            return replies.removeFirst()
+        }
+        XCTAssertEqual(accepted, reply(0x23))
+        XCTAssertEqual(sent, 3)
+        // Other errors are final.
+        sent = 0
+        let refused = try await request.sendWhenReady { _ in sent += 1; return reply(0x25) }
+        XCTAssertEqual(refused, reply(0x25))
+        XCTAssertEqual(sent, 1)
     }
 
     func testTrimReverseAndNormalize() throws {

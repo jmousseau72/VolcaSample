@@ -1,64 +1,59 @@
 import CoreMIDI
 import Foundation
 
-/// Owns the asynchronous CoreMIDI request and original storage until CoreMIDI calls completion.
-/// Cancellation only sets the documented `complete` flag; the callback still releases storage.
+/// Sends one long SysEx message in small packets at a steady rate.
+/// `MIDISendSysex` is not used, because it holds a USB device to the speed of a MIDI cable.
 final class SysExTransmission: @unchecked Sendable {
-    private let lock = NSLock()
-    private let data: UnsafeMutablePointer<UInt8>
-    private let count: Int
+    private static let packetSize = 256
+    private let bytes: [UInt8]
+    private let bytesPerSecond: Int
     private let completion: @Sendable (Int) -> Void
-    private var request: UnsafeMutablePointer<MIDISysexSendRequest>?
+    private let lock = NSLock()
+    private var isCancelled = false
 
-    init(bytes: [UInt8], completion: @escaping @Sendable (Int) -> Void) {
-        count = bytes.count
-        data = .allocate(capacity: count)
-        data.initialize(from: bytes, count: count)
+    /// `completion` receives the number of bytes that were not sent. It is called on another thread.
+    init(bytes: [UInt8], bytesPerSecond: Int, completion: @escaping @Sendable (Int) -> Void) {
+        self.bytes = bytes
+        self.bytesPerSecond = bytesPerSecond
         self.completion = completion
     }
 
-    deinit { data.deallocate() }
-
-    func start(to destination: MIDIEndpointRef) -> OSStatus {
-        let context = Unmanaged.passRetained(self).toOpaque()
-        let request = UnsafeMutablePointer<MIDISysexSendRequest>.allocate(capacity: 1)
-        request.initialize(to: MIDISysexSendRequest(destination: destination, data: UnsafePointer(data), bytesToSend: UInt32(count),
-                                                    complete: false, reserved: (0, 0, 0), completionProc: { completed in
-            guard let context = completed.pointee.completionRefCon else { return }
-            let transmission = Unmanaged<SysExTransmission>.fromOpaque(context).takeRetainedValue()
-            transmission.didFinish(completed)
-        }, completionRefCon: context))
-        lock.lock()
-        self.request = request
-        lock.unlock()
-
-        let status = MIDISendSysex(request)
-        if status != noErr {
-            // CoreMIDI only takes ownership of a successful send.
-            lock.lock()
-            self.request = nil
-            request.deinitialize(count: 1)
-            request.deallocate()
-            lock.unlock()
-            Unmanaged<SysExTransmission>.fromOpaque(context).release()
+    func start(from port: MIDIPortRef, to destination: MIDIEndpointRef) {
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            let started = DispatchTime.now().uptimeNanoseconds
+            var sent = 0
+            while sent < bytes.count {
+                lock.lock()
+                let isCancelled = isCancelled
+                lock.unlock()
+                if isCancelled {
+                    // Closes the message, so that the Volca does not wait for the rest of it.
+                    if sent > 0 { _ = Self.send([0xF7], from: port, to: destination) }
+                    break
+                }
+                let end = min(sent + Self.packetSize, bytes.count)
+                guard Self.send(Array(bytes[sent..<end]), from: port, to: destination) == noErr else { break }
+                sent = end
+                let due = started + UInt64(Double(sent) / Double(bytesPerSecond) * 1e9)
+                let now = DispatchTime.now().uptimeNanoseconds
+                if due > now { Thread.sleep(forTimeInterval: Double(due - now) / 1e9) }
+            }
+            completion(bytes.count - sent)
         }
-        return status
     }
 
     func cancel() {
         lock.lock()
-        // CoreMIDI documents this field as client-settable to abort an active send.
-        request?.pointee.complete = true
+        isCancelled = true
         lock.unlock()
     }
 
-    private func didFinish(_ completed: UnsafeMutablePointer<MIDISysexSendRequest>) {
-        lock.lock()
-        let remaining = Int(completed.pointee.bytesToSend)
-        request = nil
-        completed.deinitialize(count: 1)
-        completed.deallocate()
-        lock.unlock()
-        completion(remaining)
+    private static func send(_ packet: [UInt8], from port: MIDIPortRef, to destination: MIDIEndpointRef) -> OSStatus {
+        let size = MemoryLayout<MIDIPacketList>.size + packetSize
+        let storage = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: MemoryLayout<MIDIPacketList>.alignment)
+        defer { storage.deallocate() }
+        let list = storage.assumingMemoryBound(to: MIDIPacketList.self)
+        MIDIPacketListAdd(list, size, MIDIPacketListInit(list), 0, packet.count, packet)
+        return MIDISend(port, destination, list)
     }
 }
