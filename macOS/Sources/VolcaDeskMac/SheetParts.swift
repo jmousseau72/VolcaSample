@@ -14,7 +14,8 @@ struct SheetTitleField: View {
         VStack(alignment: .leading, spacing: Theme.Layout.titleGap) {
             Text(caption).themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
             HStack(alignment: .bottom, spacing: Theme.Space.x16) {
-                TextField(label, text: $name, prompt: Text("Name").foregroundStyle(Theme.soft))
+                TextField(label, text: $name, prompt: Text(verbatim: ""))
+                    .placeholder("Name", isShown: name.isEmpty)
                     .textFieldStyle(.plain)
                     .themeText(Theme.Text.titleSmall)
                     .focused(isFocused)
@@ -174,6 +175,7 @@ struct NumberField: View {
 
     var body: some View {
         TextField(label, text: $text)
+            .accessibilityLabel(label)
             .textFieldStyle(.plain)
             .themeText(Theme.Text.readout)
             .multilineTextAlignment(.center)
@@ -198,5 +200,17 @@ struct NumberField: View {
             .onChange(of: isFocused) { _, focused in if !focused { text = "\(value)" } }
             .onSubmit { isFocused = false }
             .accessibilityLabel(label)
+    }
+}
+
+extension View {
+    /// Placeholder text in its own token. macOS dims a text field's own prompt to about half strength.
+    func placeholder(_ text: String, isShown: Bool) -> some View {
+        overlay(alignment: .leading) {
+            if isShown {
+                Text(text).foregroundStyle(Theme.soft).lineLimit(1)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
     }
 }

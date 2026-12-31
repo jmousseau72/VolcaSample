@@ -12,7 +12,7 @@ enum Theme {
     /// Primary text, filled buttons, waveform and slider thumbs.
     static let ink = color("ink", dark: 0xf2f2f2, light: 0x1f1e1c)
     /// Secondary text, unselected names and quiet buttons.
-    static let muted = color("muted", dark: 0xbab6b5, light: 0x5e5a59)
+    static let muted = color("muted", dark: 0xbab6b5, light: 0x5e5a59, contrastDark: 0xd7d3d2, contrastLight: 0x343230)
     /// Small labels, mono captions and slot numbers.
     static let soft = color("soft", dark: 0x9a9694, light: 0x5e5a59, contrastDark: 0xbab6b5, contrastLight: 0x343230)
     /// Disabled text, control outlines, beat dots and unselected duration lines.
@@ -73,6 +73,7 @@ enum Theme {
         static let titleGap: CGFloat = 6
         static let headerRow: CGFloat = 28
         static let playButton: CGFloat = 44
+        static let playGlyph: CGFloat = 16
         static let pill: CGFloat = 28
         static let primaryPill: CGFloat = 32
         static let deviceLane: CGFloat = 48
@@ -89,6 +90,11 @@ enum Theme {
         static let pad: CGFloat = 49
         static let sliderThumb: CGFloat = 12
         static let partPopover: CGFloat = 600
+        static let partSearch: CGFloat = 144
+        static let levelsPopover: CGFloat = 330
+        static let levelLabel: CGFloat = 48
+        static let levelReadout: CGFloat = 36
+        static let settings: CGFloat = 400
         static let sampleSearch: CGFloat = 220
         static let sampleLane: CGFloat = 34
         static let sampleName: CGFloat = 200
@@ -115,13 +121,6 @@ enum Theme {
     enum Radius {
         /// Pattern pads. Every other rounded shape is a circle or capsule.
         static let pad: CGFloat = 4
-    }
-
-    enum Size {
-        static let iconSmall: CGFloat = 16
-        static let icon: CGFloat = 20
-        static let control: CGFloat = 40
-        static let target: CGFloat = 44
     }
 
     enum Opacity {
@@ -228,25 +227,4 @@ extension View {
             .tint(Theme.ink)
             .background(Theme.bg)
     }
-}
-
-/// The filled button: ink ground with text in the window colour.
-struct FilledButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .themeText(Theme.Text.bodyStrong)
-            .foregroundStyle(isEnabled ? Theme.bg : Theme.faint)
-            .padding(.horizontal, Theme.Space.x16)
-            .frame(minHeight: Theme.Space.x28)
-            .background { if isEnabled { Capsule().fill(Theme.ink) } }
-            .overlay { if !isEnabled { Capsule().strokeBorder(Theme.line, lineWidth: Theme.Stroke.rule) } }
-            .contentShape(Capsule())
-            .opacity(configuration.isPressed ? Theme.Opacity.pressed : 1)
-    }
-}
-
-extension ButtonStyle where Self == FilledButtonStyle {
-    static var filled: FilledButtonStyle { FilledButtonStyle() }
 }

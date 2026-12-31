@@ -57,15 +57,11 @@ struct DotSlider: View {
             @unknown default: break
             }
         }
-        .accessibilityElement()
-        .accessibilityLabel(label)
-        .accessibilityValue(valueText)
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: set(value + increment)
-            case .decrement: set(value - increment)
-            @unknown default: break
-            }
+        // VoiceOver meets a standard slider with this name and value.
+        .accessibilityRepresentation {
+            Slider(value: Binding(get: { value }, set: { set($0) }), in: range, step: increment) { Text(label) }
+                .accessibilityLabel(label)
+                .accessibilityValue(valueText)
         }
     }
 }

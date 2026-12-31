@@ -180,7 +180,9 @@ struct SampleLibraryView: View {
     }
 
     private var searchField: some View {
-        TextField("Search samples or slot", text: $search, prompt: Text("Search samples or slot").foregroundStyle(Theme.soft))
+        TextField("Search samples or slot", text: $search, prompt: Text(verbatim: ""))
+            .placeholder("Search samples or slot", isShown: search.isEmpty)
+            .accessibilityLabel("Search samples or slot")
             .textFieldStyle(.plain)
             .themeText(Theme.Text.small)
             .focused($focus, equals: .search)

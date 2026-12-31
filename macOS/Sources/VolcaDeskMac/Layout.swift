@@ -158,7 +158,7 @@ struct RoundPlayButton: View {
 
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
-                .font(Theme.Text.body.font)
+                .font(.system(size: Theme.Layout.playGlyph))
                 .foregroundStyle(isEnabled ? Theme.bg : Theme.faint)
                 // The triangle's optical centre sits right of its bounds.
                 .offset(x: isPlaying ? 0 : Theme.Stroke.rule)

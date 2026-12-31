@@ -202,6 +202,7 @@ private struct FrameReadout: View {
     var body: some View {
         if isOpen {
             TextField(label, text: $text)
+                .accessibilityLabel(label)
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.trailing)
                 .focused($isFocused)

@@ -16,17 +16,17 @@ struct PreviewLevels: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Theme.Space.x20)
-        .frame(width: Theme.Layout.sampleSearch + Theme.Layout.leftColumn / 2)
+        .frame(width: Theme.Layout.levelsPopover)
         .themeGround()
     }
 
     private func level(_ title: String, value: Binding<Double>) -> some View {
         let percent = "\(Int((value.wrappedValue * 100).rounded()))%"
         return HStack(spacing: Theme.Space.x12) {
-            Text(title).themeText(Theme.Text.body).frame(width: Theme.Space.x48, alignment: .leading)
+            Text(title).themeText(Theme.Text.body).frame(width: Theme.Layout.levelLabel, alignment: .leading)
             DotSlider(value: value, range: 0...1, label: "Preview \(title.lowercased())", valueText: percent)
             Text(percent).themeText(Theme.Text.readout).foregroundStyle(Theme.muted)
-                .frame(width: Theme.Space.x36, alignment: .trailing)
+                .frame(width: Theme.Layout.levelReadout, alignment: .trailing)
         }
     }
 }
@@ -42,6 +42,7 @@ struct TempoReadout: View {
         if isEditing {
             HStack(spacing: Theme.Space.x8) {
                 TextField("Tempo", text: $text)
+                    .accessibilityLabel("Tempo")
                     .textFieldStyle(.plain)
                     .themeText(Theme.Text.readout)
                     .frame(width: Theme.Space.x28)

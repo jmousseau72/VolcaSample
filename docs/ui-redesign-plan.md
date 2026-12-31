@@ -27,7 +27,7 @@ The tests cover `VolcaCore` only. Nothing tests the views, so each step also nee
 | Prompt 6: edit sample sheet | Done |
 | New Pattern, Import MIDI and Rename sheets (U21) | Done |
 | Prompt 7: icons | Done |
-| Prompt 8: review | Not started |
+| Prompt 8: review | Done, see section 8 |
 
 Sections 1 and 2 describe the app before Prompt 1.
 
@@ -236,3 +236,41 @@ Prompts 1 to 8 as written, one commit each on `ui-dots`, building and testing be
 - Prompt 2 needs Q2, Q3, Q6 and Q8, and the decisions on U1 to U10.
 - Prompt 3 needs Q4 and Q5, and U15 to U19.
 - The rest can be settled when their step comes up.
+
+## 8. Final review (2026-12-30)
+
+| Checklist item | Result | Where |
+|---|---|---|
+| No hard-coded colour; both appearances render | Fixed | Colours exist only in [Theme.swift:11](../macOS/Sources/VolcaDeskMac/Theme.swift#L11). Settings had an unthemed form and a fixed width; it now uses tokens ([VolcaDeskApp.swift:149](../macOS/Sources/VolcaDeskMac/VolcaDeskApp.swift#L149)) |
+| One ground, edge to edge; no panels, cards, shadows or status bar | Pass | [LibraryWorkspace.swift:16](../macOS/Sources/VolcaDeskMac/LibraryWorkspace.swift#L16) |
+| One kind of thing is amber per screen | Pass | Hits [PatternLanes.swift:194](../macOS/Sources/VolcaDeskMac/PatternLanes.swift#L194), selected duration [SampleLibraryView.swift:363](../macOS/Sources/VolcaDeskMac/SampleLibraryView.swift#L363), trim handles [SampleEditorView.swift:177](../macOS/Sources/VolcaDeskMac/SampleEditorView.swift#L177) |
+| Connection state, slot counts and playback time appear once | Pass | Top row [TopBar.swift:9](../macOS/Sources/VolcaDeskMac/TopBar.swift#L9). Device also says Connected, because section 6 asks for it |
+| No readout is identical on every row | Pass | Rows show number, name and duration only |
+| Readouts mono and right-aligned; labels share a left edge | Pass | [SampleLibraryView.swift:336](../macOS/Sources/VolcaDeskMac/SampleLibraryView.swift#L336) |
+| Left column 220 pt; lanes share the same edges | Pass | [Layout.swift:19](../macOS/Sources/VolcaDeskMac/Layout.swift#L19) |
+| Four edit-sheet tracks of equal length | Pass | [SampleEditorView.swift:117](../macOS/Sources/VolcaDeskMac/SampleEditorView.swift#L117) |
+| Filled traditional waveforms | Pass | Seen on Samples and in the edit sheet |
+| Every control has a name, role and value; keyboard works | Fixed | Sliders had no slider role ([DotSlider.swift:61](../macOS/Sources/VolcaDeskMac/DotSlider.swift#L61)); search and number fields had no reliable name ([SampleLibraryView.swift:185](../macOS/Sources/VolcaDeskMac/SampleLibraryView.swift#L185)). Checked in the running app's accessibility tree, not by listening to VoiceOver |
+| Behaviour unchanged | Partly checked | 67 tests pass and the sheets were driven with simulated input. Import by dropping files, Replace, Send, Receive and Compare were not run |
+
+### Also fixed
+
+- The part popover still had the old layout. It now uses the sheet parts, with every control kept.
+- Return in the popover's search field did nothing. It now ends the search, and the next Return applies the edit.
+- macOS drew search placeholders at about half the strength of their token.
+- The Play triangle was smaller than on the board.
+- Increase Contrast now strengthens `muted` as well.
+- Removed the unused `Theme.Size` tokens and the old filled button style.
+
+There are no animations, so Reduce Motion changes nothing. Increase Contrast was checked by simulating the setting in a test window.
+
+### In the spec but not built as written
+
+| Spec | App | Why |
+|---|---|---|
+| Triangle nudged 3 pt right | 1 pt offset, close to the board | The board itself shows about 1.25 pt |
+| Edit sheet with a 10 pt corner and border | System sheet shape | macOS draws it |
+| Traffic lights where the boards show them | System position | Moving them needs unsupported window changes |
+| Dark document icon | Light page only | macOS ignores dark document icons |
+| Separate small app icon | One drawing at every size | macOS 27 reframes legacy sizes |
+| Visible focus on every control | The Samples list shows only its selected lane | A ring around the whole list would read as a panel |

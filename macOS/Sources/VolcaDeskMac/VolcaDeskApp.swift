@@ -139,14 +139,16 @@ struct VolcaDeskApp: App {
         }
 
         Settings {
-            Form {
-                Picker("Appearance", selection: $appearance) {
-                    ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
+            HStack(spacing: 0) {
+                Text("Appearance").themeText(Theme.Text.body).accessibilityHidden(true)
+                    .frame(width: Theme.Layout.editLabel, alignment: .leading)
+                PillChoice(label: "Appearance", options: Appearance.allCases.map { ($0, $0.rawValue) }, selection: $appearance)
+                Spacer(minLength: 0)
             }
             .padding(Theme.Space.x24)
-            .frame(width: 400)
+            .frame(width: Theme.Layout.settings)
+            .themeGround()
+            .focusEffectDisabled()
             .preferredColorScheme(appearance.scheme)
         }
     }

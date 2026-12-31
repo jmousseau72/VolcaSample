@@ -14,6 +14,14 @@ The Mac application targets macOS 14 and later, with System, Light and Dark appe
 - Save and reopen complete `.vlcspllib` libraries locally. Compare a saved library with the hardware, stage changes and send samples or patterns with full readback verification.
 - Export samples, complete pattern WAV mixes, ten time-aligned WAV stems per pattern, and editable MIDI patterns and parts. Batch exports cover the entire library.
 
+![The Patterns screen in the dark appearance: ten parts as lanes of steps, with hits as amber dots](docs/mac-patterns.png)
+
+![The Samples screen in the light appearance: samples as lanes with a line for each duration](docs/mac-samples.png)
+
+### Design
+
+The Mac interface follows the [UI redesign spec](docs/ui-redesign-spec.md): one ground colour, thin lanes in place of panels, and amber for one thing per screen. The boards are in [docs/design](docs/design/README.md), and every colour, font and spacing value lives in [Theme.swift](macOS/Sources/VolcaDeskMac/Theme.swift).
+
 ### Build and run on Mac
 
 Install Xcode, then clone this repository and run from its root:
