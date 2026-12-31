@@ -13,7 +13,15 @@ swift test --package-path macOS
 open build/macOS/VolcaSample.app
 ```
 
-Adjust `DEVELOPER_DIR` if Xcode is installed elsewhere. It can be omitted when the full Xcode installation is already selected. For iterative development, open `macOS/Package.swift` in Xcode and select the `VolcaSample` executable scheme. The test suite has 88 tests and can run without connecting the instrument.
+Adjust `DEVELOPER_DIR` if Xcode is installed elsewhere. It can be omitted when the full Xcode installation is already selected. The test suite has 89 tests and can run without connecting the instrument.
+
+### Work in Xcode
+
+Open `macOS/VolcaSample.xcodeproj` and choose the `VolcaSample` scheme. Command-R builds and runs the complete app, with its icons and file types, and Command-U runs the tests. The project and `Package.swift` build the same files. The source folders are synchronized, so files added on disk or in Xcode appear in both without editing the project.
+
+The project signs the app to run locally and has no development team. Choose your own under **Signing & Capabilities** if you need one. Apps built by Xcode have the same identifier as an installed VolcaSample, so they share its settings.
+
+### Build with the script
 
 The build script uses Swift's release configuration by default, creates `build/macOS/VolcaSample.app`, includes the project license, and ad-hoc signs the bundle. Use `CONFIGURATION=debug` for a debug bundle. To validate the signature after building:
 

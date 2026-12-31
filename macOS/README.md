@@ -4,7 +4,7 @@ Native SwiftUI application targeting macOS 14 and later (version 0.1.0). VolcaSa
 
 ## Run locally
 
-Install Xcode with the macOS SDK and XCTest. Open `Package.swift` in Xcode and select the VolcaSample executable, or create a local application bundle from the repository root:
+Install Xcode with the macOS SDK and XCTest. Open `VolcaSample.xcodeproj` in Xcode and run the VolcaSample scheme, or create a local application bundle from the repository root:
 
 ```sh
 ./macOS/build-app.sh

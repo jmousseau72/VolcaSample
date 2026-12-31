@@ -1,0 +1,451 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		5A3C00000000000000000030 = {
+			isa = PBXBuildFile;
+			fileRef = 5A3C0000000000000000000B;
+		};
+		5A3C00000000000000000031 = {
+			isa = PBXBuildFile;
+			fileRef = 5A3C0000000000000000000B;
+		};
+		5A3C00000000000000000032 = {
+			isa = PBXBuildFile;
+			fileRef = 5A3C0000000000000000000E;
+		};
+		5A3C00000000000000000033 = {
+			isa = PBXBuildFile;
+			fileRef = 5A3C0000000000000000000F;
+		};
+		5A3C00000000000000000034 = {
+			isa = PBXBuildFile;
+			fileRef = 5A3C00000000000000000010;
+		};
+		5A3C00000000000000000040 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A3C00000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = 5A3C00000000000000000008;
+			remoteInfo = VolcaCore;
+		};
+		5A3C00000000000000000041 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A3C00000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = 5A3C00000000000000000008;
+			remoteInfo = VolcaCore;
+		};
+		5A3C0000000000000000000B = {
+			isa = PBXFileReference;
+			explicitFileType = archive.ar;
+			includeInIndex = 0;
+			path = libVolcaCore.a;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		5A3C0000000000000000000C = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = VolcaSample.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		5A3C0000000000000000000D = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = VolcaCoreTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		5A3C0000000000000000000E = {
+			isa = PBXFileReference;
+			lastKnownFileType = image.icns;
+			path = Library.icns;
+			sourceTree = "<group>";
+		};
+		5A3C0000000000000000000F = {
+			isa = PBXFileReference;
+			lastKnownFileType = image.icns;
+			path = SongFile.icns;
+			sourceTree = "<group>";
+		};
+		5A3C00000000000000000010 = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.iconcomposer.icon;
+			path = AppIcon.icon;
+			sourceTree = "<group>";
+		};
+		5A3C00000000000000000011 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		5A3C00000000000000000013 = {
+			isa = PBXFileReference;
+			lastKnownFileType = net.daringfireball.markdown;
+			path = README.md;
+			sourceTree = "<group>";
+		};
+		5A3C00000000000000000005 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources/VolcaCore;
+			sourceTree = "<group>";
+		};
+		5A3C00000000000000000006 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFolders = (
+				Resources/Fonts,
+			);
+			path = Sources/VolcaSampleApp;
+			sourceTree = "<group>";
+		};
+		5A3C00000000000000000007 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests/VolcaCoreTests;
+			sourceTree = "<group>";
+		};
+		5A3C00000000000000000021 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3C00000000000000000023 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A3C00000000000000000030,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3C00000000000000000027 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A3C00000000000000000031,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3C00000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				5A3C00000000000000000006,
+				5A3C00000000000000000005,
+				5A3C00000000000000000007,
+				5A3C00000000000000000004,
+				5A3C00000000000000000011,
+				5A3C00000000000000000013,
+				5A3C00000000000000000003,
+			);
+			sourceTree = "<group>";
+		};
+		5A3C00000000000000000003 = {
+			isa = PBXGroup;
+			children = (
+				5A3C0000000000000000000C,
+				5A3C0000000000000000000B,
+				5A3C0000000000000000000D,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5A3C00000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				5A3C00000000000000000010,
+				5A3C0000000000000000000E,
+				5A3C0000000000000000000F,
+			);
+			path = Icons;
+			sourceTree = "<group>";
+		};
+		5A3C00000000000000000008 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A3C00000000000000000051;
+			buildPhases = (
+				5A3C00000000000000000020,
+				5A3C00000000000000000021,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5A3C00000000000000000005,
+			);
+			name = VolcaCore;
+			productName = VolcaCore;
+			productReference = 5A3C0000000000000000000B;
+			productType = "com.apple.product-type.library.static";
+		};
+		5A3C00000000000000000009 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A3C00000000000000000052;
+			buildPhases = (
+				5A3C00000000000000000022,
+				5A3C00000000000000000023,
+				5A3C00000000000000000024,
+				5A3C00000000000000000025,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5A3C00000000000000000042,
+			);
+			fileSystemSynchronizedGroups = (
+				5A3C00000000000000000006,
+			);
+			name = VolcaSample;
+			productName = VolcaSample;
+			productReference = 5A3C0000000000000000000C;
+			productType = "com.apple.product-type.application";
+		};
+		5A3C0000000000000000000A = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A3C00000000000000000053;
+			buildPhases = (
+				5A3C00000000000000000026,
+				5A3C00000000000000000027,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5A3C00000000000000000043,
+			);
+			fileSystemSynchronizedGroups = (
+				5A3C00000000000000000007,
+			);
+			name = VolcaCoreTests;
+			productName = VolcaCoreTests;
+			productReference = 5A3C0000000000000000000D;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		5A3C00000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+			};
+			buildConfigurationList = 5A3C00000000000000000050;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5A3C00000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5A3C00000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5A3C00000000000000000009,
+				5A3C00000000000000000008,
+				5A3C0000000000000000000A,
+			);
+		};
+		5A3C00000000000000000024 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A3C00000000000000000034,
+				5A3C00000000000000000032,
+				5A3C00000000000000000033,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3C00000000000000000025 = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../LICENSE",
+			);
+			name = "Copy License";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/VolcaSample-LICENSE.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cp \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+		5A3C00000000000000000020 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3C00000000000000000022 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3C00000000000000000026 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A3C00000000000000000042 = {
+			isa = PBXTargetDependency;
+			target = 5A3C00000000000000000008;
+			targetProxy = 5A3C00000000000000000040;
+		};
+		5A3C00000000000000000043 = {
+			isa = PBXTargetDependency;
+			target = 5A3C00000000000000000008;
+			targetProxy = 5A3C00000000000000000041;
+		};
+		5A3C00000000000000000060 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		5A3C00000000000000000061 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		5A3C00000000000000000062 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = VolcaCore;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		5A3C00000000000000000063 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = VolcaCore;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		5A3C00000000000000000064 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jmousseau.volcasample;
+				PRODUCT_MODULE_NAME = VolcaSampleApp;
+				PRODUCT_NAME = VolcaSample;
+			};
+			name = Debug;
+		};
+		5A3C00000000000000000065 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jmousseau.volcasample;
+				PRODUCT_MODULE_NAME = VolcaSampleApp;
+				PRODUCT_NAME = VolcaSample;
+			};
+			name = Release;
+		};
+		5A3C00000000000000000066 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jmousseau.volcasample.tests;
+				PRODUCT_NAME = VolcaCoreTests;
+			};
+			name = Debug;
+		};
+		5A3C00000000000000000067 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jmousseau.volcasample.tests;
+				PRODUCT_NAME = VolcaCoreTests;
+			};
+			name = Release;
+		};
+		5A3C00000000000000000050 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A3C00000000000000000060,
+				5A3C00000000000000000061,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A3C00000000000000000051 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A3C00000000000000000062,
+				5A3C00000000000000000063,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A3C00000000000000000052 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A3C00000000000000000064,
+				5A3C00000000000000000065,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A3C00000000000000000053 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A3C00000000000000000066,
+				5A3C00000000000000000067,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 5A3C00000000000000000001;
+}

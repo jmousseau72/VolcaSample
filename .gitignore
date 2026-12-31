@@ -11,6 +11,7 @@
 .vs/
 .vscode/
 *.user
+xcuserdata/
 *.suo
 
 # Banki, nagrania i diagnostyka
