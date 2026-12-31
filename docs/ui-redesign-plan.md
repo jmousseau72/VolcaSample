@@ -1,0 +1,177 @@
+# UI redesign: audit and plan
+
+Output of Prompt 0 in [ui-redesign-prompts.md](ui-redesign-prompts.md). The source of truth is [ui-redesign-spec.md](ui-redesign-spec.md). No source file changed in this step.
+
+**Scope:** the native macOS app in `macOS/Sources/VolcaDeskMac`. The Windows app (`src/`), the web player (`web/`) and `VolcaCore` are not touched.
+
+**Baseline (2026-12-30):** the app builds with no warnings and all 67 tests pass. The build needs full Xcode; the standalone Command Line Tools lack the SwiftUI macro plugin and XCTest:
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift build --package-path macOS
+```
+
+The tests cover `VolcaCore` only. Nothing tests the views, so each step also needs a visual check.
+
+## 1. Current UI
+
+Everything is SwiftUI (macOS 14+), with AppKit used for open/save panels, colours and fonts.
+
+| Screen or component | Type | File |
+|---|---|---|
+| App, window, menus, Settings | `VolcaDeskApp`, `Appearance` | `VolcaDeskApp.swift` |
+| Shell: sidebar, device card, toolbar, banners, footer, empty state | `LibraryWorkspace`, `LibrarySection` | `LibraryWorkspace.swift` |
+| Samples: header, drop band, table, waveform panel | `SampleLibraryView` | `SampleLibraryView.swift` |
+| Waveform (shared by Samples and the edit sheet) | `SampleWaveform` | `SampleLibraryView.swift` |
+| Edit sample sheet | `SampleEditorView` | `SampleEditorView.swift` |
+| Patterns: header, transport, table | `PatternLibraryView` | `PatternLibraryView.swift` |
+| Step grid and legend | `PatternGrid` (private) | `PatternLibraryView.swift` |
+| Part editor sheet | `PatternPartEditor` | `PatternPartEditor.swift` |
+| Rename sheet | `PatternNameEditor` | `PatternPartEditor.swift` |
+| New pattern sheet | `NewPatternView` | `NewPatternView.swift` |
+| MIDI import sheet | `MIDIPatternImportView` | `MIDIPatternImportView.swift` |
+| Connection screen | `ConnectionView` | `ConnectionView.swift` |
+| Play/Stop, volume, reverb mix | `PreviewControls`, `PreviewVolume`, `PreviewReverbMix` | `PreviewControls.swift` |
+| Theme | `FacettePalette`, `Facette` | `FacetteTokens.swift` |
+
+State and logic, which stay as they are: `MIDIConnection`, `AudioPreviewPlayer`, `SysExTransmission`, and all of `VolcaCore`.
+
+## 2. Where colours, fonts and spacing come from
+
+- **Colours:** `FacettePalette` has dark, light and contrast variants. Nine views each repeat the same line to choose one from `colorScheme` and `colorSchemeContrast`, then wrap values in `Color(nsColor:)`.
+- **Type:** `Facette.Style` through `.facetteType(_:)`.
+- **Fonts are not bundled.** `Facette.registerFonts` exists but nothing calls it, and `build-app.sh` copies no font files. The theme asks for the families `Archivo` and `Inter Variable`. Neither resolves on the development Mac, so titles and body text currently show the system face.
+- **Spacing and sizes:** `Facette.Space`, `Radius`, `Stroke`, `Size`. The scale differs from the spec's (it has 2, 3, 6, 40, 64 and 96, and lacks 20, 28, 32, 36 and 48).
+- **System styling that bypasses the theme:** `.borderedProminent`, `.bordered`, `.checkbox`, `.roundedBorder`, segmented pickers, `Stepper`, `Slider`, `ProgressView`, `Table`.
+
+### Hard-coded values
+
+No view contains a raw colour value. Two apply a raw opacity, and the rest are sizes.
+
+| File | Lines | Values |
+|---|---|---|
+| `VolcaDeskApp.swift` | 44, 48, 102 | window minimum 880 × 680, default 1120 × 760, Settings width 400 |
+| `LibraryWorkspace.swift` | 50, 248 | sidebar 180/210/260, system font for the icon |
+| `ConnectionView.swift` | 70, 96 | content width 820, system font for the icon |
+| `SampleLibraryView.swift` | 72, 78–84, 111, 185, 291, 362, 369–372 | search width, table column widths, minimum height, dash 5/4, waveform height 105, opacity 0.7, handle width 2 |
+| `SampleEditorView.swift` | 42–70, 99 | label 82, field 72, readout 76, sheet 680 |
+| `PatternLibraryView.swift` | 69–73, 105, 121, 347–349, 396, 411, 440, 452 | table column widths, heights, grid 148/21/20, 10 pt system font, 266/275, hit size 10 |
+| `PatternPartEditor.swift` | 44, 77, 97, 163 | 190, 240, 680, 420 |
+| `NewPatternView.swift` | 115 | 660 |
+| `MIDIPatternImportView.swift` | 77, 113, 122, 143–152, 164, 181, 193–201 | 950 sheet, column widths, 10 × 15 step marks |
+| `PreviewControls.swift` | 49, 65, 69 | 96, 76, 38 |
+
+## 3. Changes by spec section
+
+| Spec | Files | Add | Remove |
+|---|---|---|---|
+| 2 Tokens (Prompt 1) | new `Theme.swift`; `Resources/Fonts/`; `build-app.sh`; every view | nine colours that adapt to appearance, five type roles, spacing scale, named layout sizes, font registration at launch | `FacetteTokens.swift`, the nine repeated `palette` lines |
+| 3 Shell (Prompt 2) | `VolcaDeskApp`, `LibraryWorkspace`; new `TopBar.swift`, `Layout.swift` (columns, lane row, left header, pill, round button, text button) | top row, View and Edit menu items, shared selection state, unsaved-changes dot | `NavigationSplitView`, device card, toolbar, footer, filled backgrounds |
+| 4 Patterns (Prompt 3) | `PatternLibraryView`, `PatternPartEditor`, `PreviewControls`; new `PatternLanes.swift`, `PatternPad.swift` | dot lanes, pad, playhead overlay, part popover | table, legend, hint, history buttons |
+| 5 Samples (Prompt 4) | `SampleLibraryView`; new `SampleLane.swift` | duration lanes, underline search field, column-wide drop target | table, drop band, waveform panel, checkboxes |
+| 6 Device (Prompt 5) | `ConnectionView` becomes `DeviceView` | port and activity lanes, Look again | card, disclosure, status bar |
+| 7 Edit sheet (Prompt 6) | `SampleEditorView`; new `LaneSlider.swift` | draggable trim handles, custom slider, pills | `1×` button, checkboxes, panel |
+| 8 Waveform (Prompt 4) | `SampleWaveform` moves to its own file | trim handles, 1 pt playhead, `faint` outside the trim | background box, time labels |
+| 11 Icons (Prompt 7) | `Info.plist`, `build-app.sh`; new `docs/design/icon-src/`, asset catalog | app and document icons | nothing (there is no icon today) |
+
+Three things the spec asks for already exist and need no logic change:
+
+- Each verified sample or pattern write is already logged (`MIDIConnection.swift:623` and `:654`). Only the standing label goes.
+- `waveformEnvelope(count:)` already returns min/max per bucket from the PCM.
+- `refresh()` rescans the ports and identifies the device, which is what **Look again** needs. `checkConnection()` does nothing when no ports are found, so it cannot back a button that is always enabled.
+
+## 4. Unplaced
+
+Existing features that neither the spec nor its section 9 gives a home. **None will be removed.** The last column is a proposal and needs a decision.
+
+### Messages and progress
+
+| # | Feature | Proposed home |
+|---|---|---|
+| U1 | Library read progress, counts and **Cancel** | One status lane under the top row, on window ground with a hairline, shown only while there is something to say. U1 to U5 share it. |
+| U2 | Transfer progress and **Stop after current write**; "waiting for CoreMIDI" notice | Status lane |
+| U3 | Transfer result or failure; read error with **Retry audio** | Status lane |
+| U4 | Export progress with **Cancel Export**; result with **Show in Finder** and dismiss | Status lane |
+| U5 | Playback error; import conversion progress and summary | Status lane |
+| U6 | Connection problems: only one port found, several Volcas found, CoreMIDI failed, identifying | The Device paragraph, replacing the "Plug it in" text while the problem lasts |
+
+### Unsent and unsaved changes
+
+| # | Feature | Proposed home |
+|---|---|---|
+| U7 | Staged change count with **Discard Changes…** (samples and patterns) | Status lane: `3 changes not sent` and a `Discard` text button |
+| U8 | Per-row state: Staged, Edited, Unverified, Incomplete, Pending | A word in `muted` before the duration on Samples; in the meta line and pad tooltip on Patterns. Hidden when Ready, per Principle 4 |
+| U9 | Library file name with "Edited", or "Unsaved library · Last read" | File name in the window title; unsaved state as the system dot in the close button |
+| U10 | Sample memory used against the device limit | Status lane, beside the staged count |
+
+### Samples
+
+| # | Feature | Proposed home |
+|---|---|---|
+| U11 | **Export WAV**: preview, or source PCM | File menu and the lane's context menu |
+| U12 | **Clear Slot**, **Discard Slot Change**, Audition | Lane context menu, as today |
+| U13 | **Import here** when an empty slot is selected | `Replace` reads `Import here` for an empty slot |
+| U14 | Total PCM size and "audio available" count | Drop the total. Show the audio count in the status lane only when some is missing |
+
+### Patterns
+
+| # | Feature | Proposed home |
+|---|---|---|
+| U15 | **New Pattern…** and **Import MIDI…** | File menu and the pad's context menu |
+| U16 | Export: mix WAV, part stems, MIDI, batch MIDI | File menu and the pad's context menu |
+| U17 | **Mute** per part (speaker button on every row) | The part popover, which already has a Mute toggle, plus the part name's context menu. A muted part's name and hits show in `faint` |
+| U18 | **Reverb** mix for local preview | Playback menu, opening a small popover with U19 |
+| U19 | **Preview volume** (both screens) | As U18 |
+
+### Whole screens and sheets with no drawing
+
+| # | Feature | Proposed home |
+|---|---|---|
+| U20 | Empty state when no library is open (Open Library, Read from Volca) | Same two columns: title and one sentence on the left, two text buttons |
+| U21 | New pattern, Import MIDI and Rename pattern sheets | Keep the layouts and restyle them with the tokens and the edit sheet's footer |
+| U22 | Stop button | Keep in the Playback menu (⌘.). The round button plays and pauses |
+| U23 | Appearance setting (System, Light, Dark) in the menu and Settings | Keep, with System as the default |
+| U24 | Full list of MIDI ports | Tooltip on `1 input · 1 output` |
+
+## 5. Risks
+
+1. **Lists are native tables today.** `Table` cannot draw the duration lane across columns. Use a `LazyVStack` of lanes in a scroll view. Arrow keys, scroll-to-selection, double-click to play and context menus must then be rebuilt by hand and tested.
+2. **Undo is not in the Edit menu yet.** The spec says it "stays" there, but ⌘Z exists only on the buttons being removed. The menu items need the selected pattern, which is private to `PatternLibraryView`, so it moves into shared view state. They must still leave ⌘Z working for text fields.
+3. **Space has two jobs.** Space is the play/pause shortcut on both screens, and section 10 gives it to step cells. See Q5.
+4. **Traffic lights.** The boards place them 40 pt in and level with a row 24 pt down. macOS puts them closer to the corner. Moving them relies on unsupported window tweaks that can break on resize and in full screen. Use an empty unified toolbar to get a taller title bar and accept the system position.
+5. **Long names.** Archivo 32 fits roughly 12 to 14 characters in 220 pt, but sample names can have 24 characters and pattern names 32. See Q4.
+6. **160 step controls.** `AudioPreviewPlayer` already limits redraws because redrawing the grid is expensive. Draw the playhead as a separate overlay so a step change does not rebuild the lanes.
+7. **Playhead over the waveform.** A 1 pt `ink` line disappears where it crosses an `ink` waveform. Draw it at the full 120 pt height so its ends stay visible.
+8. **Window size.** The current minimum height (680) is taller than the design (640). The Patterns column needs about 600 pt with a two-line title, and step columns stay above 24 pt from about 900 pt wide. Use a 900 × 600 minimum and a 1120 × 640 default.
+9. **Edit sheet corners.** macOS draws the sheet's outer shape, so the exact 10 pt corner and border may not be possible with a standard sheet. Keep the system shape.
+10. **Longest trim readout.** `4,062,500 · 130.000 s` is 21 characters, about 151 pt in the 150 pt column. Let that text tighten slightly.
+11. **Icons.** The package has no asset catalog and `build-app.sh` compiles none. Light and dark app icons need `actool` from Xcode added to that script. An `.icns` holds one appearance, so a dark document icon may not be possible. Confirm this at Prompt 7.
+12. **Resources.** `build-app.sh` copies only the binary, so fonts must be copied there too. An app started with `swift run` has no bundle and will show the system faces.
+13. **Amber is also today's warning colour.** `palette.caution` is used for staged, failed and invalid states. All of these change to `ink` or `muted` with words, because amber may not show status.
+
+## 6. Questions
+
+Each has a recommended default.
+
+| # | Question | Recommended |
+|---|---|---|
+| Q1 | May I download Archivo, Inter and JetBrains Mono with their OFL licences? Archivo is not on this Mac. | Yes, from the Google Fonts repository |
+| Q2 | Is one status lane under the top row acceptable for U1 to U5, U7 and U10? The boards show nothing there. | Yes. It is hidden when idle, so the boards still match |
+| Q3 | `Send` works per screen today: samples from Samples, patterns from Patterns. What should it do on Device? | Keep the per-screen behaviour and disable it on Device. Sending both at once would be a logic change |
+| Q4 | How should a title too long for 220 pt behave? | Wrap to two lines, then truncate with a tooltip |
+| Q5 | Which wins, Space to play or Space to toggle a step? | Toggle while a step has keyboard focus, otherwise play |
+| Q6 | The spec wants the file name in the window title, but the drawn window shows no title text. | Set it anyway (Window menu, Mission Control) and do not draw it |
+| Q7 | The app has a high-contrast palette and the spec has only dark and light. | Keep Increase Contrast by strengthening `soft`, `faint`, `line` and `dot` |
+| Q8 | `Receive`, `Send` and `Compare` are also disabled when, for example, nothing is staged or changes are unsent. The spec mentions only the connection. | Keep today's rules and explain the reason in a tooltip |
+| Q9 | With other MIDI gear attached, which port names should Device show? | The Volca pair when found, otherwise all port names |
+| Q10 | The spec limits sample names to 24 characters. Today longer text can be typed, and Apply rejects it. | Keep today's behaviour and show the count in `ink` 600 when over |
+| Q11 | 40 (window padding), 6 (title gap) and 10 (sheet corner) are used by the spec but are not in its spacing scale. | Name them as layout tokens and leave the scale as written |
+| Q12 | `faint` on the light ground is 3.05:1. It is used for the search placeholder and empty slots, which are text people read. | Use `soft` for the placeholder and keep `faint` for disabled items |
+
+## 7. Order of work
+
+Prompts 1 to 8 as written, one commit each on `ui-dots`, building and testing before every commit.
+
+- Prompt 1 needs Q1, Q7 and Q11.
+- Prompt 2 needs Q2, Q3, Q6 and Q8, and the decisions on U1 to U10.
+- Prompt 3 needs Q4 and Q5, and U15 to U19.
+- The rest can be settled when their step comes up.
