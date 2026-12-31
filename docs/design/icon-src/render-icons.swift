@@ -1,4 +1,4 @@
-// Draws the SVG files beside this script into one iconset for the app and one for library files.
+// Draws the SVG files beside this script into an iconset each for the app, library files and songs.
 // Run it through docs/design/icon-src/build-icons.sh.
 import AppKit
 
@@ -20,7 +20,7 @@ func render(_ name: String, pixels: Int, to url: URL) throws {
     try png.write(to: url)
 }
 
-for kind in ["app", "library"] {
+for kind in ["app", "library", "song"] {
     for points in [16, 32, 128, 256, 512] {
         // 16 and 32 pt have their own drawings. Everything larger uses the full one.
         let name = points <= 32 ? "\(kind)-\(points)-light" : "\(kind)-light"

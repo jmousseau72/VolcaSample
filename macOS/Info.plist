@@ -28,6 +28,7 @@
         </dict>
         <dict>
             <key>CFBundleTypeName</key><string>VolcaSample Song</string>
+            <key>CFBundleTypeIconFile</key><string>Song</string>
             <key>CFBundleTypeRole</key><string>Editor</string>
             <key>LSHandlerRank</key><string>Owner</string>
             <key>LSItemContentTypes</key><array><string>com.jmousseau.volcasample.song</string></array>
@@ -36,6 +37,7 @@
     <key>UTExportedTypeDeclarations</key>
     <array>
         <dict>
+            <key>UTTypeIconFile</key><string>Song</string>
             <key>UTTypeIdentifier</key><string>com.jmousseau.volcasample.song</string>
             <key>UTTypeDescription</key><string>VolcaSample Song</string>
             <key>UTTypeConformsTo</key><array><string>public.json</string></array>
