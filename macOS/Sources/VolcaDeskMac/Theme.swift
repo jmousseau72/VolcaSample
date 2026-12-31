@@ -57,6 +57,26 @@ enum Theme {
         static let x48: CGFloat = 48
     }
 
+    /// Sizes the spec gives for particular parts of the window.
+    enum Layout {
+        static let windowMinimum = CGSize(width: 900, height: 600)
+        static let windowDefault = CGSize(width: 1120, height: 640)
+        static let side: CGFloat = 40
+        /// Centres the top row on the system traffic lights.
+        static let topRowInset: CGFloat = 12
+        static let topRow: CGFloat = 28
+        /// Clears the system traffic lights.
+        static let navigationLeading: CGFloat = 112
+        static let leftColumn: CGFloat = 220
+        static let titleGap: CGFloat = 6
+        static let headerRow: CGFloat = 28
+        static let playButton: CGFloat = 44
+        static let pill: CGFloat = 28
+        static let target: CGFloat = 24
+        static let statusRing: CGFloat = 7
+        static let progress: CGFloat = 160
+    }
+
     enum Radius {
         /// Pattern pads. Every other rounded shape is a circle or capsule.
         static let pad: CGFloat = 4

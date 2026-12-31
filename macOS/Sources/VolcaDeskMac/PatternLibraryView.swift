@@ -5,7 +5,8 @@ import VolcaCore
 struct PatternLibraryView: View {
     @ObservedObject var connection: MIDIConnection
     @ObservedObject var player: AudioPreviewPlayer
-    @State private var selection: Int? = 0
+    @ObservedObject var workspace: WorkspaceState
+    private var selection: Int? { get { workspace.patternID } nonmutating set { workspace.patternID = newValue } }
     @State private var partEditor: PartSelection?
     @State private var nameEditor: VolcaPattern?
     @State private var newPattern: NewPatternSelection?
@@ -62,7 +63,7 @@ struct PatternLibraryView: View {
                 .themeText(Theme.Text.small)
             }
             patternTransport
-            Table(library.patterns, selection: $selection) {
+            Table(library.patterns, selection: $workspace.patternID) {
                 TableColumn("Pattern") { pattern in Text(String(format: "%02d", pattern.id + 1)).themeText(Theme.Text.readout) }.width(55)
                 TableColumn("Name") { pattern in Text(pattern.displayName).themeText(Theme.Text.body).lineLimit(1).help(pattern.displayName) }
                 TableColumn("Hits") { pattern in Text("\(pattern.hitCount)").themeText(Theme.Text.readout).frame(maxWidth: .infinity, alignment: .trailing) }.width(45)
@@ -123,6 +124,14 @@ struct PatternLibraryView: View {
             if let target = player.playhead.target, target != selected.map({ .pattern($0.id) }) { player.stop() }
         }
         .onChange(of: selected) { _, pattern in if let pattern { player.updatePattern(pattern, samples: library.samples) } }
+        .onChange(of: workspace.request, initial: true) { _, request in
+            guard let request else { return }
+            workspace.request = nil
+            switch request {
+            case .newPattern: beginNewPattern()
+            case .importMIDI: if let selected { beginMIDIImport(selected) }
+            }
+        }
         .sheet(item: $partEditor) { item in
             PatternPartEditor(pattern: item.pattern, part: item.part, samples: library.samples) { pattern in
                 try connection.stagePattern(pattern, replacing: item.pattern, libraryDate: item.libraryDate)
@@ -278,7 +287,6 @@ struct PatternLibraryView: View {
             HStack(spacing: Theme.Space.x12) {
                 transportControls
                 Spacer(minLength: Theme.Space.x4)
-                historyControls
                 PreviewReverbMix(player: player)
                 PreviewVolume(player: player)
             }
@@ -286,7 +294,6 @@ struct PatternLibraryView: View {
                 HStack(spacing: Theme.Space.x12) {
                     transportControls
                     Spacer()
-                    historyControls
                 }
                 HStack(spacing: Theme.Space.x12) {
                     PreviewReverbMix(player: player)
@@ -312,19 +319,6 @@ struct PatternLibraryView: View {
             .help("Preview tempo")
             .accessibilityLabel("Preview tempo")
             Toggle("Loop", isOn: $player.loopPattern).toggleStyle(.checkbox)
-        }.fixedSize()
-    }
-
-    private var historyControls: some View {
-        HStack(spacing: Theme.Space.x8) {
-            Button { if let selected { connection.undoPattern(selected.id) } } label: { Image(systemName: "arrow.uturn.backward") }
-                .disabled(selected.map { !connection.canUndoPattern($0.id) } ?? true)
-                .help("Undo pattern edit").accessibilityLabel("Undo pattern edit")
-                .keyboardShortcut("z", modifiers: .command)
-            Button { if let selected { connection.redoPattern(selected.id) } } label: { Image(systemName: "arrow.uturn.forward") }
-                .disabled(selected.map { !connection.canRedoPattern($0.id) } ?? true)
-                .help("Redo pattern edit").accessibilityLabel("Redo pattern edit")
-                .keyboardShortcut("z", modifiers: [.command, .shift])
         }.fixedSize()
     }
 }

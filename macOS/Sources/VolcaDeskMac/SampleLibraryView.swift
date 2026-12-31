@@ -8,9 +8,10 @@ struct SampleLibraryView: View {
     private var library: VolcaLibrary { connection.library! }
     @AppStorage("auditionOnSelection") private var auditionOnSelection = true
     @State private var selectionSetByView = false
-    @State private var selection: Int?
+    @ObservedObject var workspace: WorkspaceState
+    private var selection: Int? { get { workspace.sampleID } nonmutating set { workspace.sampleID = newValue } }
     @State private var search = ""
-    @State private var showEmpty = false
+    @AppStorage("showEmptySlots") private var showEmpty = false
     @State private var importing = false
     @State private var importTarget: Int?
     @State private var conversionStatus: String?
@@ -68,10 +69,8 @@ struct SampleLibraryView: View {
             HStack(spacing: Theme.Space.x12) {
                 TextField("Search samples or slot", text: $search).textFieldStyle(.roundedBorder).frame(maxWidth: 280)
                 Spacer()
-                Toggle("Audition on select", isOn: $auditionOnSelection).toggleStyle(.checkbox)
-                Toggle("Show empty slots", isOn: $showEmpty).toggleStyle(.checkbox)
             }
-            Table(visible, selection: $selection) {
+            Table(visible, selection: $workspace.sampleID) {
                 TableColumn("Slot") { sample in Text(String(format: "%03d", sample.id)).themeText(Theme.Text.readout) }.width(42)
                 TableColumn("Name") { sample in Text(sample.name).themeText(Theme.Text.body).lineLimit(1).help(sample.name) }.width(min: 110, ideal: 135)
                 TableColumn("Duration") { sample in metric(sample, String(format: "%.3f s", sample.duration)) }.width(76)
