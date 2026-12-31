@@ -38,7 +38,7 @@ struct PatternPartEditor: View {
             VStack(alignment: .leading, spacing: Theme.Space.x12) {
                 Text("Sample assignment").themeText(Theme.Text.bodyStrong)
                 HStack(spacing: Theme.Space.x8) {
-                    TextField("Find sample or slot", text: $search).textFieldStyle(.roundedBorder).frame(width: 190)
+                    TextField("Find sample or slot", text: $search).textFieldStyle(.roundedBorder).frame(width: Theme.Layout.sampleSearch)
                     Picker("Sample", selection: Binding(get: { draft.sampleSlot(part: part) }, set: { slot in update { try $0.setSample(part: part, slot: slot) } })) {
                         ForEach(matchingSamples) { sample in
                             Text(String(format: "%03d · %@", sample.id, sample.name)).tag(sample.id)
@@ -61,8 +61,8 @@ struct PatternPartEditor: View {
                         .themeText(Theme.Text.small).foregroundStyle(Theme.muted)
                 }
             }
-            .padding(Theme.Space.x12)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+            .padding(.top, Theme.Space.x16)
+            .overlay(alignment: .top) { LaneRule() }
 
             VStack(alignment: .leading, spacing: Theme.Space.x12) {
                 HStack {
@@ -77,8 +77,8 @@ struct PatternPartEditor: View {
                     ForEach(PatternParameter.allCases) { parameter in parameterControl(parameter) }
                 }
             }
-            .padding(Theme.Space.x12)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+            .padding(.top, Theme.Space.x16)
+            .overlay(alignment: .top) { LaneRule() }
             HStack {
                 Button("Reset Draft") { draft = PatternEdit(pattern); search = "" }
                 Spacer()
@@ -91,7 +91,7 @@ struct PatternPartEditor: View {
             }
         }
         .padding(Theme.Space.x24)
-        .frame(width: 680)
+        .frame(width: Theme.Layout.partPopover)
         .themeGround()
         .alert("Part edit failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) { error = nil }
@@ -112,10 +112,10 @@ struct PatternPartEditor: View {
                 Spacer()
                 Text("\(current)").themeText(Theme.Text.readout).monospacedDigit()
             }
-            Slider(value: Binding(get: { Double(max(range.lowerBound, min(range.upperBound, draft.parameter(parameter, part: part)))) },
-                                  set: { value in update { try $0.setParameter(parameter, part: part, value: Int(value.rounded())) } }),
-                   in: Double(range.lowerBound)...Double(range.upperBound), step: 1)
-                .accessibilityLabel(title)
+            DotSlider(value: Binding(get: { Double(max(range.lowerBound, min(range.upperBound, draft.parameter(parameter, part: part)))) },
+                                     set: { value in update { try $0.setParameter(parameter, part: part, value: Int(value.rounded())) } }),
+                      range: Double(range.lowerBound)...Double(range.upperBound), step: 1,
+                      origin: range.lowerBound < 0 ? 0 : nil, label: title, valueText: "\(current)")
         }
     }
 }

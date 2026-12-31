@@ -13,6 +13,7 @@ struct LibraryWorkspace: View {
             StatusLane(connection: connection, player: player, workspace: workspace)
             screen.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(minWidth: Theme.Layout.windowMinimum.width, minHeight: Theme.Layout.windowMinimum.height)
         .themeGround()
         .ignoresSafeArea(.container, edges: .top)
         .background(WindowSetup(title: windowTitle, isEdited: connection.hasUnsavedChanges))

@@ -75,6 +75,18 @@ enum Theme {
         static let target: CGFloat = 24
         static let statusRing: CGFloat = 7
         static let progress: CGFloat = 160
+        /// Slot number before a name in a lane.
+        static let slotNumber: CGFloat = 32
+        static let partName: CGFloat = 160
+        static let stepCell: CGFloat = 36
+        static let hitDot: CGFloat = 20
+        static let beatDot: CGFloat = 6
+        static let offDot: CGFloat = 4
+        static let pad: CGFloat = 49
+        static let sliderThumb: CGFloat = 12
+        static let partPopover: CGFloat = 600
+        static let sampleSearch: CGFloat = 220
+        static let volumeSlider: CGFloat = 160
     }
 
     enum Radius {

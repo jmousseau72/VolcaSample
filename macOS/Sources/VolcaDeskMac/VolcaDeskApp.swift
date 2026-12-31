@@ -54,7 +54,6 @@ struct VolcaDeskApp: App {
         Window("VolcaDesk", id: "connection") {
             LibraryWorkspace(connection: connection, player: player, workspace: workspace)
                 .preferredColorScheme(appearance.scheme)
-                .frame(minWidth: Theme.Layout.windowMinimum.width, minHeight: Theme.Layout.windowMinimum.height)
                 .onAppear { applicationDelegate.connection = connection }
                 .onOpenURL { connection.openLibrary(at: $0) }
         }
