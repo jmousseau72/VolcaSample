@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import VolcaCore
 
@@ -24,9 +25,8 @@ struct PatternLanes<PartEditor: View>: View {
     let audition: (Int) -> Void
     @ViewBuilder let partEditor: (Int) -> PartEditor
     @State private var cursor = StepCursor(part: 0, step: 0)
+    @State private var showsCursor = false
     @State private var openedByKeyboard = false
-    /// True just after an editor opened with the mouse closes.
-    @State private var refusesFocus = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,9 +34,9 @@ struct PatternLanes<PartEditor: View>: View {
                 .equatable()
             ForEach(pattern.tracks) { track in
                 let sample = samples[track.sampleIndex]
-                PartLane(track: track, activeSteps: pattern.activeSteps, sampleName: sample.name, editable: editable,
+                PartLane(track: track, levels: (0..<16).map { pattern.level(part: track.id, step: $0) }, activeSteps: pattern.activeSteps, sampleName: sample.name, editable: editable,
                          isSelected: selectedPart == track.id, isAuditioning: auditionedPart == track.id, cursorStep: visibleCursor?.part == track.id ? visibleCursor?.step : nil,
-                         audition: { click(StepCursor(part: track.id, step: StepCursor.name)) { selectedPart = track.id; audition(track.id) } },
+                         audition: { click(StepCursor(part: track.id, step: StepCursor.name)) { audition(track.id) } },
                          open: { click(StepCursor(part: track.id, step: StepCursor.name)) { open(track.id) } },
                          toggleHit: { step in click(StepCursor(part: track.id, step: step)) { toggleHit(track.id, step) } },
                          toggleMute: { toggleMute(track.id) })
@@ -79,31 +79,29 @@ struct PatternLanes<PartEditor: View>: View {
             open(cursor.part)
             return .handled
         }
-        // The window focuses the lanes when they appear; Space should play until the user moves there.
+        // Focus also arrives with a new window, a click between the dots, a closed editor or a return from
+        // another app. Only Tab keeps it, so that otherwise Space plays and no step looks chosen.
         .onAppear { Task { isFocused.wrappedValue = false } }
-        .onChange(of: editedPart) { _, part in
-            // Closing the editor hands focus back here. Keep it only for the keyboard.
-            guard part == nil, !openedByKeyboard else { return }
-            refusesFocus = true
-            Task {
-                isFocused.wrappedValue = false
-                // The focus comes back once the editor has finished closing.
-                try? await Task.sleep(for: .milliseconds(600))
-                refusesFocus = false
-            }
-        }
         .onChange(of: isFocused.wrappedValue) { _, focused in
-            if focused, refusesFocus { Task { isFocused.wrappedValue = false } }
+            if !focused { showsCursor = false }
+            else if openedByKeyboard || Self.isTabbing { showsCursor = true }
+            else { Task { isFocused.wrappedValue = false } }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Steps")
     }
 
-    private var visibleCursor: StepCursor? { isFocused.wrappedValue ? cursor : nil }
+    private var visibleCursor: StepCursor? { showsCursor ? cursor : nil }
+
+    private static var isTabbing: Bool {
+        guard let event = NSApp.currentEvent, event.type == .keyDown || event.type == .keyUp else { return false }
+        return event.keyCode == 48
+    }
 
     /// A click leaves Space to the Play button.
     private func click(_ target: StepCursor, _ action: () -> Void) {
         cursor = target
+        if target.part != StepCursor.header { selectedPart = target.part }
         openedByKeyboard = false
         action()
         isFocused.wrappedValue = false
@@ -115,6 +113,7 @@ struct PatternLanes<PartEditor: View>: View {
     }
 
     private func move(_ direction: MoveCommandDirection) {
+        openedByKeyboard = false
         switch direction {
         case .left: cursor.step = max(cursor.part == StepCursor.header ? 0 : StepCursor.name, cursor.step - 1)
         case .right: cursor.step = min(15, cursor.step + 1)
@@ -176,6 +175,8 @@ private struct StepHeader: View, Equatable {
 
 private struct PartLane: View, Equatable {
     let track: VolcaPattern.Track
+    /// How loud a hit on each step plays, 0–127.
+    let levels: [Int]
     let activeSteps: UInt16
     let sampleName: String
     let editable: Bool
@@ -188,7 +189,7 @@ private struct PartLane: View, Equatable {
     let toggleMute: () -> Void
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.track == b.track && a.activeSteps == b.activeSteps && a.sampleName == b.sampleName && a.editable == b.editable
+        a.track == b.track && a.levels == b.levels && a.activeSteps == b.activeSteps && a.sampleName == b.sampleName && a.editable == b.editable
             && a.isSelected == b.isSelected && a.isAuditioning == b.isAuditioning && a.cursorStep == b.cursorStep
     }
 
@@ -247,12 +248,17 @@ private struct PartLane: View, Equatable {
         .accessibilityAction(named: track.enabled ? "Mute" : "Unmute", toggleMute)
     }
 
+    private func hitSize(_ level: Int) -> CGFloat {
+        let quietest = Theme.Layout.quietestHitDot
+        return quietest + (Theme.Layout.hitDot - quietest) * CGFloat(level) / 127
+    }
+
     private func cell(_ step: Int) -> some View {
         let isHit = track.hasHit(at: step)
         let isActive = activeSteps & (1 << step) != 0
         let plays = isActive && track.enabled
         let isBeat = step.isMultiple(of: 4) && isActive
-        let size = isHit ? Theme.Layout.hitDot : isBeat ? Theme.Layout.beatDot : Theme.Layout.offDot
+        let size = isHit ? hitSize(levels[step]) : isBeat ? Theme.Layout.beatDot : Theme.Layout.offDot
         let color = isHit ? (plays ? Theme.accent : Theme.faint) : (isBeat ? Theme.faint : Theme.dot)
         let state = !isHit ? "Off" : plays ? "Hit" : isActive ? "Hit, part muted" : "Hit, step skipped"
         return Button { toggleHit(step) } label: {
@@ -268,7 +274,8 @@ private struct PartLane: View, Equatable {
         .disabled(!editable)
         .cursorRing(cursorStep == step)
         .accessibilityLabel("Part \(track.id + 1), step \(step + 1)")
-        .accessibilityValue(state)
+        .help(isHit ? "Level \(levels[step])" : "")
+        .accessibilityValue(isHit ? "\(state), level \(levels[step])" : state)
         .accessibilityAddTraits(.isToggle)
     }
 }
@@ -331,7 +338,10 @@ private struct Playhead: View {
 private extension View {
     func cursorRing(_ isOn: Bool) -> some View {
         overlay {
-            if isOn { RoundedRectangle(cornerRadius: Theme.Radius.pad).strokeBorder(Theme.ink, lineWidth: Theme.Stroke.strong) }
+            if isOn {
+                Circle().strokeBorder(Theme.ink, lineWidth: Theme.Stroke.strong)
+                    .frame(width: Theme.Layout.cursorRing, height: Theme.Layout.cursorRing)
+            }
         }
     }
 }

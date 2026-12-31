@@ -5,7 +5,7 @@ struct NewPatternView: View {
     let library: VolcaLibrary
     let apply: (VolcaPattern, VolcaPattern) throws -> Void
     @State private var destination: Int
-    @State private var name = "New Pattern"
+    @State private var name = VolcaPattern.defaultName
     @State private var stepCount = 16
     @State private var sampleSlots: [Int]
     @State private var error: String?
@@ -70,7 +70,7 @@ struct NewPatternView: View {
             }
             Text(String(format: "Pattern %02d · %@ will be replaced in the working library. Undo restores its original settings.", target.id + 1, target.displayName))
                 .themeText(Theme.Text.small)
-                .foregroundStyle(target.hitCount == 0 && target.name == "Init Pattern" ? Theme.muted : Theme.ink)
+                .foregroundStyle(target.isUnused ? Theme.muted : Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Theme.Space.x16)
             SheetFooter(action: "Create pattern", isEnabled: validName, perform: create, cancel: { dismiss() }) { EmptyView() }

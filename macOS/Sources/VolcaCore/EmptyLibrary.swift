@@ -6,7 +6,7 @@ public extension VolcaLibrary {
     static func empty() throws -> VolcaLibrary {
         return VolcaLibrary(samples: try (0..<200).map { try .empty(slot: $0) },
                             patterns: try (0..<16).map { id in
-                                try PatternEdit(blankIn: VolcaPattern(id: id, raw: blankSequence), name: "Init Pattern",
+                                try PatternEdit(blankIn: VolcaPattern(id: id, raw: blankSequence), name: VolcaPattern.defaultName,
                                                 stepCount: 16, sampleSlots: Array(0..<10)).pattern()
                             })
     }

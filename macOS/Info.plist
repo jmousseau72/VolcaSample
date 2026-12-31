@@ -23,7 +23,7 @@
             <key>CFBundleTypeName</key><string>Volca Sample 2 Library</string>
             <key>CFBundleTypeIconFile</key><string>Library</string>
             <key>CFBundleTypeRole</key><string>Editor</string>
-            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSHandlerRank</key><string>Default</string>
             <key>LSItemContentTypes</key><array><string>com.jmousseau.volcadesk.library</string></array>
         </dict>
         <dict>
@@ -45,6 +45,8 @@
     <key>UTImportedTypeDeclarations</key>
     <array>
         <dict>
+            <key>UTTypeIconFile</key>
+            <string>Library</string>
             <key>UTTypeIdentifier</key><string>com.jmousseau.volcadesk.library</string>
             <key>UTTypeDescription</key><string>Volca Sample 2 Library</string>
             <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.archive</string></array>

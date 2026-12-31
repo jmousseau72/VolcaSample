@@ -106,6 +106,7 @@ enum Theme {
         static let smallPrimaryPill: CGFloat = 22
         static let smallSlider: CGFloat = 18
         static let deviceLane: CGFloat = 48
+        static let recentLane: CGFloat = 48
         static let target: CGFloat = 24
         static let statusRing: CGFloat = 7
         static let progress: CGFloat = 160
@@ -114,7 +115,13 @@ enum Theme {
         static let partName: CGFloat = 188
         static let partNumber: CGFloat = 24
         static let stepCell: CGFloat = 36
-        static let hitDot: CGFloat = 20
+        /// A hit at full level. Quieter hits are smaller, down to the next size.
+        static let hitDot: CGFloat = 24
+        static let quietestHitDot: CGFloat = 6
+        /// A choice of dot color in Settings.
+        static let colorDot: CGFloat = 20
+        /// The keyboard cursor around a step, with a gap around the largest dot.
+        static let cursorRing: CGFloat = 34
         static let beatDot: CGFloat = 6
         static let offDot: CGFloat = 4
         static let pad: CGFloat = 49
@@ -140,11 +147,9 @@ enum Theme {
         static let lapInset: CGFloat = 3
         /// The part of the ring that is lit.
         static let lapLength = 0.3
-        /// The narrowest song cell with room for the dot, two-digit repeats and the line on one line.
+        /// The narrowest song cell with room for the dot and two-digit repeats.
         /// The minimum window width follows from it.
         static let songCellMinimum: CGFloat = 56
-        /// The width of one character in the step type role.
-        static let stepCharacter: CGFloat = 6.6
         static let songDetail: CGFloat = 36
         static let helpWindow = CGSize(width: 860, height: 640)
         static let helpMinimum = CGSize(width: 680, height: 420)
@@ -159,7 +164,6 @@ enum Theme {
         static let trimDot: CGFloat = 11
         static let auditionButton: CGFloat = 36
         static let numberField: CGFloat = 40
-        static let renameSheet: CGFloat = 560
         static let newPatternSheet: CGFloat = 720
         static let importSheet: CGFloat = 880
         static let importLane: CGFloat = 28

@@ -41,7 +41,7 @@ struct TopBar: View {
                 }
                 action("Compare", enabled: connection.canCompareLocalLibrary && !workspace.isConverting, help: compareHelp, action: connection.compareLocalLibrary)
                 action("Receive", enabled: connection.canRead, help: receiveHelp, action: connection.readLibrary)
-                action("Send", enabled: canSend, help: sendHelp) { workspace.confirmsSend = true }
+                action("Send", enabled: canSend, help: sendHelp) { connection.commitPatternName(); workspace.confirmsSend = true }
             }
         }
         .frame(height: Theme.Layout.topRow)

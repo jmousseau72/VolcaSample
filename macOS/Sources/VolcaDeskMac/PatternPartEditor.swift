@@ -163,39 +163,3 @@ struct PatternPartEditor: View {
         }
     }
 }
-
-struct PatternNameEditor: View {
-    let pattern: VolcaPattern
-    let apply: (String) throws -> Void
-    @State private var name: String
-    @State private var error: String?
-    @FocusState private var nameFocused: Bool
-    @Environment(\.dismiss) private var dismiss
-
-    init(pattern: VolcaPattern, apply: @escaping (String) throws -> Void) {
-        self.pattern = pattern
-        self.apply = apply
-        _name = State(initialValue: pattern.name)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x32) {
-            SheetTitleField(caption: String(format: "Pattern %02d · name", pattern.id + 1), label: "Pattern name", name: $name, limit: 32,
-                            isFocused: $nameFocused, submit: applyName)
-            SheetFooter(action: "Apply name", perform: applyName, cancel: { dismiss() }) { EmptyView() }
-        }
-        .padding(Theme.Space.x32)
-        .frame(width: Theme.Layout.renameSheet)
-        .themeGround()
-        .focusEffectDisabled()
-        .onAppear { nameFocused = true }
-        .alert("Pattern rename failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK", role: .cancel) { error = nil }
-        } message: { Text(error ?? "") }
-    }
-
-    private func applyName() {
-        do { try apply(name); dismiss() }
-        catch { self.error = error.localizedDescription }
-    }
-}

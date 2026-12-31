@@ -28,6 +28,14 @@ final class MIDIConnection: ObservableObject {
     }
 
     @Published private(set) var library: VolcaLibrary?
+    /// A pattern's name while it is being typed. Nil when nobody is typing.
+    @Published var patternNameDraft: PatternNameDraft?
+
+    struct PatternNameDraft {
+        let patternID: Int
+        var name: String
+    }
+
     @Published private(set) var isBusy = false
     @Published private(set) var readProgress: LibraryReadProgress?
     @Published private(set) var readError: String?
@@ -39,7 +47,9 @@ final class MIDIConnection: ObservableObject {
     @Published private(set) var transferMessage: String?
     @Published private(set) var transferFailed = false
     @Published private(set) var isTransmittingSysEx = false
-    @Published private(set) var libraryFileURL: URL?
+    @Published private(set) var libraryFileURL: URL? {
+        didSet { if let libraryFileURL { RecentLibraries.add(libraryFileURL) } }
+    }
     @Published private(set) var fileOperation: String?
     @Published private(set) var fileError: String?
     @Published private(set) var batchExportProgress: WAVLibraryExport.Progress?
@@ -158,6 +168,25 @@ final class MIDIConnection: ObservableObject {
         patternUndo = undo
         patternRedo = redo
         applyPatterns(changes, library: library)
+    }
+
+    /// Uses the typed name. An empty one leaves the name as it was.
+    func commitPatternName() {
+        guard let draft = patternNameDraft else { return }
+        patternNameDraft = nil
+        let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let pattern = library?.patterns.first(where: { $0.id == draft.patternID }), name != pattern.name else { return }
+        do {
+            var edit = PatternEdit(pattern)
+            try edit.rename(name)
+            try stagePattern(edit.pattern(), replacing: pattern)
+        } catch { fileError = error.localizedDescription }
+    }
+
+    /// The pattern as it is now, with any name still being typed.
+    func current(_ pattern: VolcaPattern) -> VolcaPattern {
+        commitPatternName()
+        return library?.patterns.first { $0.id == pattern.id } ?? pattern
     }
 
     func canUndoPattern(_ index: Int) -> Bool { canEditPatterns && !(patternUndo[index] ?? []).isEmpty }
@@ -292,6 +321,7 @@ final class MIDIConnection: ObservableObject {
         originals = [:]
         pendingSamples = []
         uncertainSamples = []
+        patternNameDraft = nil
         resetPatternTracking()
         requiresDeviceComparison = next != nil
         readError = nil
@@ -301,6 +331,7 @@ final class MIDIConnection: ObservableObject {
     }
 
     func saveLibrary(asNew: Bool = false) {
+        commitPatternName()
         guard canSaveLibrary else { return }
         Task { _ = await saveLibraryNow(asNew: asNew) }
     }
@@ -351,6 +382,7 @@ final class MIDIConnection: ObservableObject {
     }
 
     func exportPattern(_ pattern: VolcaPattern, tempo: Int, reverbMix: Double) {
+        let pattern = current(pattern)
         guard canExportAudio, let library else { return }
         do {
             let plan = try WAVExport.preparePattern(pattern, samples: library.samples)
@@ -388,6 +420,7 @@ final class MIDIConnection: ObservableObject {
     }
 
     func exportLibraryWAV(tempo: Int, reverbMix: Double) {
+        commitPatternName()
         guard canExportLibrary, let library else { return }
         let panel = exportFolderPanel(title: "Batch WAV Export",
                                      message: "Export \(library.occupiedCount) samples and all \(library.patterns.count) patterns into a new folder. Patterns include the preview effects at \(tempo) BPM and \(Int((reverbMix * 100).rounded()))% reverb mix.")
@@ -429,6 +462,7 @@ final class MIDIConnection: ObservableObject {
     }
 
     func exportPatternStems(_ pattern: VolcaPattern, tempo: Int, reverbMix: Double) {
+        let pattern = current(pattern)
         guard canExportAudio, let library else { return }
         let panel = exportFolderPanel(title: "Export Pattern Stems",
                                      message: "Export \(pattern.displayName) as 10 aligned stereo, 48 kHz, 32-bit float WAVs at \(tempo) BPM with preview effects and reverb tails. Muted and unused parts export as silence.")
@@ -445,6 +479,7 @@ final class MIDIConnection: ObservableObject {
     }
 
     func exportPatternMIDI(_ pattern: VolcaPattern, tempo: Int) {
+        let pattern = current(pattern)
         guard canExportMIDI, let library else { return }
         guard let (parent, mapping) = chooseMIDIFolder(title: "Export MIDI Pattern & Parts",
                                                      message: "Export \(pattern.displayName) at \(tempo) BPM as one multitrack MIDI file and ten separate part MIDI files."),
@@ -461,6 +496,7 @@ final class MIDIConnection: ObservableObject {
     }
 
     func exportLibraryMIDI(tempo: Int) {
+        commitPatternName()
         guard canExportAllMIDI, let library else { return }
         let parts = library.patterns.reduce(0) { $0 + $1.tracks.count }
         guard let (parent, mapping) = chooseMIDIFolder(title: "Batch MIDI Export",
@@ -480,6 +516,7 @@ final class MIDIConnection: ObservableObject {
     // MARK: Full backup
 
     func backUp(songs: [LibraryBackup.Song], tempo: Int, reverbMix: Double) {
+        commitPatternName()
         guard canExportLibrary, let snapshot = library else { return }
         let count = songs.count == 1 ? "1 song" : "\(songs.count) songs"
         guard let (parent, mapping) = chooseMIDIFolder(title: "Full Backup", prompt: "Back Up",
@@ -651,6 +688,7 @@ final class MIDIConnection: ObservableObject {
     var canQuitImmediately: Bool { idle && !hasUnsavedChanges && !hasStagedChanges }
 
     func confirmQuit() async -> Bool {
+        commitPatternName()
         guard idle else {
             let alert = NSAlert()
             alert.messageText = "Library operation in progress"
@@ -663,6 +701,7 @@ final class MIDIConnection: ObservableObject {
     }
 
     private func confirmLibraryReplacement(action: String, heading: String = "Replace the current working library?") async -> Bool {
+        commitPatternName()
         guard hasUnsavedChanges || hasStagedChanges else { return true }
         let alert = NSAlert()
         alert.messageText = heading
@@ -718,6 +757,7 @@ final class MIDIConnection: ObservableObject {
 
     /// Sends every staged change: samples first, then the patterns that may use them.
     func sendChanges() {
+        commitPatternName()
         guard canSend, let ports, let library else { return }
         let samples = library.samples.filter { pendingSamples.contains($0.id) }
         let patterns = library.patterns.filter { pendingPatterns.contains($0.id) }
@@ -851,6 +891,7 @@ final class MIDIConnection: ObservableObject {
     }
 
     func readLibrary() {
+        commitPatternName()
         guard canRead else { return }
         if hasUnsavedChanges {
             Task {
@@ -863,6 +904,7 @@ final class MIDIConnection: ObservableObject {
     /// Compare the local working copy with the connected instrument without replacing it.
     /// Only device-confirmed differences are staged for a later explicitly confirmed upload.
     func compareLocalLibrary() {
+        commitPatternName()
         guard canCompareLocalLibrary, let ports, let local = library else { return }
         readError = nil
         transferMessage = nil

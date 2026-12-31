@@ -81,6 +81,8 @@ struct LibraryWorkspace: View {
             }
             .buttonStyle(TextButtonStyle(color: Theme.ink, role: Theme.Text.bodyStrong))
             .padding(.top, Theme.Space.x28)
+            RecentLibraryList(isEnabled: connection.canOpenLibrary, open: connection.openLibrary(at:))
+                .padding(.top, Theme.Space.x28)
         } right: { Color.clear }
     }
 

@@ -55,8 +55,8 @@ struct HelpTopic: Identifiable {
                 Entry("5. Send", "Choose Send on any screen, check the listed samples and patterns and confirm. Each one is read back and compared."),
             ]),
             Group("Without a Volca", [
-                Entry("New library", "File → New Library starts with 200 empty sample slots and 16 blank patterns. Parts 1–10 use slots 000–009, so the first ten samples you add are ready to play."),
-                Entry("Open a library", "Choose File → Open Library… and pick a .vlcspllib file. Everything except Receive, Compare and Send works."),
+                Entry("New library", "File → New Library starts with 200 empty sample slots and 16 blank patterns, each named New Pattern. Parts 1–10 use slots 000–009, so the first ten samples you add are ready to play."),
+                Entry("Open a library", "Choose File → Open Library… and pick a .vlcspllib file. The first screen also lists the five libraries you used last; click one to open it. Everything except Receive, Compare and Send works."),
                 Entry("Close Library", "In the File menu. Goes back to the first screen, and asks first if you have unsaved changes. The Volca and an open song stay as they are."),
             ]),
             Group("Words used in this guide", [
@@ -90,8 +90,10 @@ struct HelpTopic: Identifiable {
         HelpTopic("Patterns", "Ten parts from top to bottom, sixteen steps from left to right. The pads at the bottom left choose one of the 16 patterns.", [
             Group("Steps", [
                 Entry("Add a hit", "Click a dot to add or remove a hit."),
+                Entry("Size of a hit", "The louder it plays, the bigger the dot. The level comes from the part's Level, or from the velocity of an imported MIDI note. Point at a hit to see the number, 0–127."),
                 Entry("Skip a step", "Click a step number. The step is left out for every part, which makes the pattern shorter. Its hits are kept."),
-                Entry("Clear hits", "Removes every hit and keeps the samples and sound settings."),
+                Entry("Rename a pattern", "Click the big name and type up to 32 plain letters, numbers and symbols, without accents. Return keeps it and Esc puts the old one back. Rename does the same."),
+                Entry("Clear row and Clear all", "Clear row removes the hits and all sound edits of the selected part, the one with the bright name: level, pan, speed, envelopes, effects, mute and recorded motion go back to their defaults. Clear all does the same for all ten parts and turns skipped steps back on. The parts keep their samples, and Undo brings everything back."),
                 Entry("With the keyboard", "Press Tab to reach the steps, use the arrow keys to move and Space to change a hit."),
             ]),
             Group("Parts", [
@@ -163,12 +165,12 @@ struct HelpTopic: Identifiable {
             Group("Read the grid", [
                 Entry("Dots", "Each dot is a section, and the number in it is its pattern. The song runs left to right, 16 sections to a row."),
                 Entry("×2, ×3…", "How often the section plays in a row."),
-                Entry("Colored dot and line", "Where the song is. It follows playback, and it marks the section you edit. The line leads to the cursor, where the next pattern goes. Its name and repeats are on the left."),
+                Entry("Colored dot", "Where the song is. It follows playback, and it marks the section you edit. The next pattern you add goes in after it. Its name and repeats are on the left."),
                 Entry("Moving ring", "Runs around the dot while the song plays, once for each pass of the pattern. A section with ×4 takes four laps. It holds its place when you pause."),
                 Entry("Thin rings", "Other sections with the same pattern. They are hidden while the song plays."),
             ]),
             Group("Build a song", [
-                Entry("Add a pattern", "Click a pad at the bottom left. The pattern goes in at the cursor, after the selected section. A song holds up to 256 sections."),
+                Entry("Add a pattern", "Click a pad at the bottom left. Point at a pad to see the pattern's name above the pads. Patterns opens on the pattern of the colored section, so you can rename or edit it there. The pattern goes in after the colored section. A song holds up to 256 sections."),
                 Entry("Type numbers", "Press 2 to 9 to add that pattern. For the others type two digits, such as 01 or 12. 1 and Return also adds pattern 1. A song can be typed in like a phone number."),
                 Entry("Repeats", "Use − and + on the left, or the same keys, to play a section up to 64 times in a row."),
                 Entry("Reorder", "Drag a section onto another to put it there. ⌥← and ⌥→ move the selected one."),

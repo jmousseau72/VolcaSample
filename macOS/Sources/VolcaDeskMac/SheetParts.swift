@@ -214,7 +214,7 @@ struct DotColorChoice: View {
                 let isSelected = color == selection
                 Button { selection = color } label: {
                     Circle().fill(color.token)
-                        .frame(width: Theme.Layout.hitDot, height: Theme.Layout.hitDot)
+                        .frame(width: Theme.Layout.colorDot, height: Theme.Layout.colorDot)
                         .overlay {
                             if isSelected { Circle().strokeBorder(Theme.ink, lineWidth: Theme.Stroke.strong).padding(-Theme.Space.x4) }
                         }

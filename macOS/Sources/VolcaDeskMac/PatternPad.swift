@@ -7,6 +7,8 @@ struct PatternPad<Menu: View>: View {
     let selection: Int?
     let tooltip: (VolcaPattern) -> String
     var hint = ""
+    /// The pattern under the pointer.
+    var hovered: Binding<Int?> = .constant(nil)
     let select: (Int) -> Void
     @ViewBuilder let menu: (VolcaPattern) -> Menu
 
@@ -17,6 +19,9 @@ struct PatternPad<Menu: View>: View {
                 Button(String(format: "%02d", pattern.id + 1)) { select(pattern.id) }
                     .buttonStyle(PadStyle(isSelected: isSelected))
                     .help(tooltip(pattern))
+                    .onHover { inside in
+                        if inside { hovered.wrappedValue = pattern.id } else if hovered.wrappedValue == pattern.id { hovered.wrappedValue = nil }
+                    }
                     .contextMenu { menu(pattern) }
                     .accessibilityLabel("Pattern \(pattern.id + 1), \(pattern.displayName)")
                     .accessibilityHint(hint)

@@ -208,4 +208,53 @@ final class PatternEditingTests: XCTestCase {
         })
         XCTAssertTrue(verified)
     }
+
+    func testClearingOneRowKeepsTheOthers() throws {
+        var edit = PatternEdit(try VolcaLibrary.empty().patterns[0])
+        for part in 0..<10 { try edit.setHit(part: part, step: part, enabled: true) }
+        try edit.clearHits(part: 4)
+        let pattern = try edit.pattern()
+        XCTAssertEqual(pattern.tracks.map { $0.steps != 0 }, (0..<10).map { $0 != 4 })
+        XCTAssertThrowsError(try edit.clearHits(part: 10))
+    }
+
+    func testHitLevelUsesTheStepThenThePart() throws {
+        var edit = PatternEdit(try VolcaLibrary.empty().patterns[0])
+        try edit.setParameter(.level, part: 2, value: 90)
+        try edit.setStepMotion(.level, part: 2, step: 5, value: 33)
+        let pattern = try edit.pattern()
+        XCTAssertEqual(pattern.level(part: 2, step: 4), 90)
+        XCTAssertEqual(pattern.level(part: 2, step: 5), 33)
+        XCTAssertEqual(pattern.level(part: 3, step: 5), 127)
+    }
+
+    func testClearingARowOrAllResetsEditsButKeepsSamples() throws {
+        let blank = try VolcaLibrary.empty().patterns[0]
+        var edit = PatternEdit(blank)
+        for part in [2, 5] {
+            try edit.setSample(part: part, slot: 100 + part)
+            try edit.setHit(part: part, step: 3, enabled: true)
+            try edit.setParameter(.level, part: part, value: 40)
+            try edit.setSpeedMode(.continuous, part: part)
+            try edit.setFlag(.reverb, part: part, enabled: true)
+            try edit.setFlag(.enabled, part: part, enabled: false)
+            try edit.setStepMotion(.pan, part: part, step: 3, value: 20)
+        }
+        try edit.setActiveStep(7, enabled: false)
+        try edit.rename("Mine")
+        let edited = edit
+
+        var expected = PatternEdit(blank)
+        try expected.rename("Mine")
+        try expected.setSample(part: 2, slot: 102)
+        try expected.setSample(part: 5, slot: 105)
+
+        try edit.reset(part: 2)
+        XCTAssertEqual(Array(edit.raw[(128 + 2 * 768)..<(128 + 3 * 768)]), Array(expected.raw[(128 + 2 * 768)..<(128 + 3 * 768)]))
+        XCTAssertEqual(Array(edit.raw[(128 + 3 * 768)...]), Array(edited.raw[(128 + 3 * 768)...]))
+        XCTAssertFalse(try edit.pattern().isStepActive(7))
+        edit.reset()
+        XCTAssertEqual(edit.raw, expected.raw)
+        XCTAssertThrowsError(try edit.reset(part: 10))
+    }
 }

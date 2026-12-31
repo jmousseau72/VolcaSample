@@ -14,7 +14,6 @@ struct PatternLibraryView: View {
     @State private var auditionedPart: Int?
     @State private var editingTempo = false
     @FocusState private var lanesFocused: Bool
-    @State private var nameEditor: VolcaPattern?
     @State private var newPattern: NewPatternSelection?
     @State private var midiImport: MIDIImportSelection?
     @State private var readingMIDI = false
@@ -38,7 +37,9 @@ struct PatternLibraryView: View {
 
     var body: some View {
         TwoColumnScreen { leftColumn } right: { rightColumn }
+        .onChange(of: editedPart) { _, part in if part != nil { connection.commitPatternName() } }
         .onChange(of: selection) { _, _ in
+            if connection.patternNameDraft?.patternID != selection { connection.commitPatternName() }
             editedPart = nil
             if let target = player.playhead.target, target != selected.map({ .pattern($0.id) }) { player.stop() }
         }
@@ -49,13 +50,6 @@ struct PatternLibraryView: View {
             switch request {
             case .newPattern: beginNewPattern()
             case .importMIDI: if let selected { beginMIDIImport(selected) }
-            }
-        }
-        .sheet(item: $nameEditor) { pattern in
-            PatternNameEditor(pattern: pattern) { name in
-                var draft = PatternEdit(pattern)
-                try draft.rename(name)
-                try connection.stagePattern(draft.pattern(), replacing: pattern)
             }
         }
         .sheet(item: $newPattern) { item in
@@ -80,15 +74,34 @@ struct PatternLibraryView: View {
 
     @ViewBuilder
     private var leftColumn: some View {
-        ColumnHeader(caption: selected.map { String(format: "Pattern %02d", $0.id + 1) } ?? "Patterns",
-                     title: selected?.displayName ?? "No pattern", meta: selected.map(meta) ?? "Choose a pattern below")
+        VStack(alignment: .leading, spacing: 0) {
+            Text(selected.map { String(format: "Pattern %02d", $0.id + 1) } ?? "Patterns")
+                .themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
+            EditableTitle(label: "Pattern", title: selected?.displayName ?? "No pattern", name: selected?.name ?? "", draft: nameDraft,
+                          limit: 32, asciiOnly: true, isEnabled: canEdit && selected != nil, commit: connection.commitPatternName)
+                .padding(.top, Theme.Layout.titleGap)
+            HStack(spacing: Theme.Space.x16) {
+                Button("Rename") { if let selected { rename(selected) } }.disabled(!canEdit || selected == nil)
+                Button("Clear row") { editSelected { draft, _ in try draft.reset(part: selectedPart) } }
+                    .disabled(!canEdit || !changes(selected) { try $0.reset(part: selectedPart) })
+                    .help("Clear the hits and sound edits of part \(selectedPart + 1), the one with the bright name")
+                Button("Clear all") { editSelected { draft, _ in draft.reset() } }
+                    .disabled(!canEdit || !changes(selected) { $0.reset() })
+                    .help("Clear the hits and sound edits of all ten parts")
+            }
+            .buttonStyle(TextButtonStyle())
+            .padding(.top, Theme.Space.x4)
+            Text(selected.map(meta) ?? "Choose a pattern below").themeText(Theme.Text.body).foregroundStyle(Theme.soft)
+                .lineLimit(2)
+                .padding(.top, Theme.Space.x8)
+        }
         HStack(spacing: Theme.Space.x12) {
             RoundPlayButton(isPlaying: isPlaying, label: "Play pattern") {
                 if let selected { player.togglePattern(selected, samples: library.samples) }
             }
             .disabled((selected?.activeSteps ?? 0) == 0)
             // Space belongs to the step under the cursor while the lanes have focus.
-            .keyboardShortcut(lanesFocused || editingTempo ? nil : KeyboardShortcut(.space, modifiers: []))
+            .keyboardShortcut(lanesFocused || editingTempo || connection.patternNameDraft != nil ? nil : KeyboardShortcut(.space, modifiers: []))
             .popover(isPresented: $workspace.showsPreviewLevels, arrowEdge: .trailing) { PreviewLevels(player: player) }
             TempoReadout(tempo: $player.tempo, isEditing: $editingTempo)
             Spacer(minLength: 0)
@@ -98,14 +111,6 @@ struct PatternLibraryView: View {
                 .accessibilityAddTraits(.isToggle)
         }
         .padding(.top, Theme.Space.x28)
-        HStack(spacing: Theme.Space.x16) {
-            Button("Rename") { nameEditor = selected }.disabled(!canEdit || selected == nil)
-            Button("Clear hits") { if let selected { edit(selected) { $0.clearHits() } } }
-                .disabled(!canEdit || (selected?.hitCount ?? 0) == 0)
-                .help("Clear every hit in all ten parts")
-        }
-        .buttonStyle(TextButtonStyle())
-        .padding(.top, Theme.Space.x16)
         Spacer(minLength: Theme.Space.x24)
         PatternPad(patterns: library.patterns, selection: selection, tooltip: { "\($0.displayName) · \(meta($0))" },
                    select: { workspace.patternID = $0 }, menu: { padMenu($0) })
@@ -160,8 +165,8 @@ struct PatternLibraryView: View {
         Button("Play Pattern") { workspace.patternID = pattern.id; player.playPattern(pattern, samples: library.samples) }.disabled(pattern.activeSteps == 0)
         Button("New Pattern Here…") { beginNewPattern(in: pattern) }.disabled(!canEdit || readingMIDI)
         Button("Import MIDI…") { beginMIDIImport(pattern) }.disabled(!canEdit || readingMIDI)
-        Button("Rename Pattern…") { nameEditor = pattern }.disabled(!canEdit)
-        Button("Clear All Hits") { edit(pattern) { $0.clearHits() } }.disabled(!canEdit || pattern.hitCount == 0)
+        Button("Rename Pattern") { rename(pattern) }.disabled(!canEdit)
+        Button("Clear All") { edit(pattern) { $0.reset() } }.disabled(!canEdit || !changes(pattern) { $0.reset() })
         if connection.pendingPatterns.contains(pattern.id) {
             Button("Discard Pattern Change") { connection.discardPatternChanges([pattern.id]) }.disabled(!canEdit)
         }
@@ -171,10 +176,30 @@ struct PatternLibraryView: View {
         Button("Export MIDI Pattern & Parts…") { exportMIDI(pattern) }.disabled(!connection.canExportMIDI)
     }
 
+    private var nameDraft: Binding<String?> {
+        Binding(get: { connection.patternNameDraft.flatMap { $0.patternID == selection ? $0.name : nil } },
+                set: { name in connection.patternNameDraft = name.flatMap { name in selection.map { .init(patternID: $0, name: name) } } })
+    }
+
+    /// False when the edit would leave the pattern as it is.
+    private func changes(_ pattern: VolcaPattern?, _ edit: (inout PatternEdit) throws -> Void) -> Bool {
+        guard let pattern else { return false }
+        var draft = PatternEdit(pattern)
+        try? edit(&draft)
+        return draft.raw != pattern.raw
+    }
+
+    private func rename(_ pattern: VolcaPattern) {
+        let pattern = connection.current(pattern)
+        workspace.patternID = pattern.id
+        connection.patternNameDraft = .init(patternID: pattern.id, name: pattern.name)
+    }
+
     private func beginNewPattern(in explicitDestination: VolcaPattern? = nil) {
         guard canEdit, !readingMIDI else { return }
+        connection.commitPatternName()
         let snapshot = library
-        let initialized = snapshot.patterns.filter { $0.hitCount == 0 && $0.name == "Init Pattern" }
+        let initialized = snapshot.patterns.filter(\.isUnused)
         let destination = explicitDestination ?? initialized.first(where: { $0.id == selection }) ?? initialized.first ?? selected ?? snapshot.patterns.first
         guard let destination else { return }
         newPattern = NewPatternSelection(library: snapshot, destination: destination)
@@ -183,11 +208,13 @@ struct PatternLibraryView: View {
     /// Edits the pattern as it is now. A lane is only redrawn when its own part changes,
     /// so its actions must not hold on to the pattern they were made with.
     private func editSelected(_ change: (inout PatternEdit, VolcaPattern) throws -> Void) {
+        connection.commitPatternName()
         guard let selected else { return }
         edit(selected) { try change(&$0, selected) }
     }
 
     private func edit(_ pattern: VolcaPattern, change: (inout PatternEdit) throws -> Void) {
+        let pattern = connection.current(pattern)
         do {
             var draft = PatternEdit(pattern)
             try change(&draft)
@@ -209,6 +236,7 @@ struct PatternLibraryView: View {
 
     private func beginMIDIImport(_ pattern: VolcaPattern) {
         guard canEdit, !readingMIDI else { return }
+        connection.commitPatternName()
         let snapshot = library
         let panel = NSOpenPanel()
         panel.title = "Import Standard MIDI File"

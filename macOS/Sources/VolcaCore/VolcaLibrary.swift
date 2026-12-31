@@ -219,6 +219,9 @@ public struct VolcaPattern: Identifiable, Equatable, Sendable {
     public let activeSteps: UInt16
     public let tracks: [Track]
     public var displayName: String { name.isEmpty ? "Untitled" : name }
+    public static let defaultName = "New Pattern"
+    /// No hits and still a default name: ours, or the Volca's own.
+    public var isUnused: Bool { hitCount == 0 && [Self.defaultName, "Init Pattern"].contains(name) }
     public var hitCount: Int { tracks.reduce(0) { $0 + $1.steps.nonzeroBitCount } }
     public func isStepActive(_ step: Int) -> Bool { activeSteps & (1 << step) != 0 }
 

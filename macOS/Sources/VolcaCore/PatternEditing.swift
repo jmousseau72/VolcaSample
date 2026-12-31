@@ -73,6 +73,13 @@ struct PatternStepParameters {
     }
 }
 
+public extension VolcaPattern {
+    /// How loud a hit plays, 0–127: the level recorded for its step, or else the part's.
+    func level(part: Int, step: Int) -> Int {
+        Int(PatternStepParameters(pattern: self, part: part, step: step).value(.level) & 127)
+    }
+}
+
 /// A draft edits only documented fields of the original 7,936-byte sequence. Reserved
 /// bytes and recorded motion curves remain intact through grid and part edits.
 public struct PatternEdit: Equatable, Sendable {
@@ -91,20 +98,31 @@ public struct PatternEdit: Equatable, Sendable {
               sampleSlots.allSatisfy({ (0..<200).contains($0) }) else { throw PatternEditError.invalidValue }
         self.init(destination)
         try rename(name)
-        clearHits()
+        reset()
         for step in 0..<16 {
             try setActiveStep(step, enabled: step < stepCount)
         }
-        // Level, pan, chromatic speed, amp EG, pitch EG, start, length, hi cut, delay.
-        let defaults: [UInt8] = [127, 64, 64, 0, 127, 64, 0, 127, 0, 127, 127, 0]
         for (part, slot) in sampleSlots.enumerated() {
-            let offset = try partOffset(part)
             try setSample(part: part, slot: slot)
-            try clearMotion(part: part)
-            // Enable the part, disable loop/reverse/reverb, and retain reserved flag bits.
-            raw[offset + 9] = (raw[offset + 9] & 0xe0) | PatternPartFlag.enabled.rawValue
-            raw.replaceSubrange((offset + 10)..<(offset + 22), with: defaults)
         }
+    }
+
+    /// Return every part to its default sound with no hits, and turn all 16 steps on.
+    /// The name and the parts' samples stay.
+    public mutating func reset() {
+        for part in 0..<10 { try! reset(part: part) }
+        for step in 0..<16 { try! setActiveStep(step, enabled: true) }
+    }
+
+    /// Remove a part's hits, recorded motion and sound settings. Its sample stays.
+    public mutating func reset(part: Int) throws {
+        let offset = try partOffset(part)
+        try clearHits(part: part)
+        try clearMotion(part: part)
+        // Enable the part, disable loop/reverse/reverb, and retain reserved flag bits.
+        raw[offset + 9] = (raw[offset + 9] & 0xe0) | PatternPartFlag.enabled.rawValue
+        // Level, pan, chromatic speed, amp EG, pitch EG, start, length, hi cut, delay.
+        raw.replaceSubrange((offset + 10)..<(offset + 22), with: [127, 64, 64, 0, 127, 64, 0, 127, 0, 127, 127, 0])
     }
 
     /// Use the factory initial kit wherever its slots are occupied, otherwise
@@ -139,11 +157,13 @@ public struct PatternEdit: Equatable, Sendable {
     }
 
     public mutating func clearHits() {
-        for part in 0..<10 {
-            let offset = 128 + part * 768
-            raw[offset + 2] = 0
-            raw[offset + 3] = 0
-        }
+        for part in 0..<10 { try! clearHits(part: part) }
+    }
+
+    public mutating func clearHits(part: Int) throws {
+        let offset = try partOffset(part)
+        raw[offset + 2] = 0
+        raw[offset + 3] = 0
     }
 
     public mutating func setSample(part: Int, slot: Int) throws {

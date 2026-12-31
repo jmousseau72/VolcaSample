@@ -13,6 +13,8 @@ private final class VolcaDeskApplicationDelegate: NSObject, NSApplicationDelegat
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        connection?.commitPatternName()
+        song?.commitName()
         guard let connection, !connection.canQuitImmediately || song?.hasUnsavedChanges == true else { return .terminateNow }
         Task { @MainActor in
             var confirmed = connection.canQuitImmediately

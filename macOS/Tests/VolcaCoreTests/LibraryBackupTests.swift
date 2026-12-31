@@ -12,7 +12,7 @@ final class LibraryBackupTests: XCTestCase {
         XCTAssertTrue(library.isComplete)
         XCTAssertEqual(library.occupiedCount, 0)
         XCTAssertEqual(library.audioBytes, 0)
-        XCTAssertTrue(library.patterns.allSatisfy { $0.name == "Init Pattern" && $0.hitCount == 0 && $0.activeSteps == .max })
+        XCTAssertTrue(library.patterns.allSatisfy { $0.name == "New Pattern" && $0.isUnused && $0.activeSteps == .max })
         XCTAssertTrue(library.patterns.allSatisfy { $0.tracks.allSatisfy(\.enabled) })
         XCTAssertTrue(library.patterns.allSatisfy { $0.tracks.map(\.sampleIndex) == Array(0..<10) })
         // Header bytes seen in every pattern read from a Volca Sample 2.

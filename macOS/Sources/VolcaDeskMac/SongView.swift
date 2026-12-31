@@ -14,6 +14,8 @@ struct SongView: View {
     @State private var dropTarget: VolcaSong.Section.ID?
     /// The first digit of a pattern number being typed.
     @State private var typedDigit = ""
+    /// The pad under the pointer.
+    @State private var hoveredPad: Int?
     @FocusState private var gridFocused: Bool
 
     private var library: VolcaLibrary { connection.library ?? shownLibrary }
@@ -57,6 +59,8 @@ struct SongView: View {
             }
             .onChange(of: player.finishedSongs) { document.select(0) }
             .onDisappear { document.isFollowingPlayback = false }
+            .onAppear(perform: matchPatterns)
+            .onChange(of: selectedPatternID) { _, id in if let id { workspace.patternID = id } }
             .onChange(of: song) { _, song in player.updateSong(song, library: library) }
     }
 
@@ -101,14 +105,22 @@ struct SongView: View {
         selectionDetail
             .padding(.top, Theme.Space.x8)
         Spacer(minLength: Theme.Space.x8)
-        Text(typedDigit.isEmpty ? "Add a pattern" : "Add pattern \(typedDigit)_").themeText(Theme.Text.small).foregroundStyle(Theme.soft)
+        Text(padCaption).themeText(Theme.Text.small).foregroundStyle(hoveredPad == nil || !typedDigit.isEmpty ? Theme.soft : Theme.ink)
+            .lineLimit(1)
             .padding(.bottom, Theme.Space.x8)
         PatternPad(patterns: library.patterns, selection: document.selectedIndex.map { song.sections[$0].patternID }, tooltip: { "Add \($0.displayName) after the selected section" },
-                   hint: "Adds the pattern to the song", select: document.add, menu: { pattern in
+                   hint: "Adds the pattern to the song", hovered: $hoveredPad, select: document.add, menu: { pattern in
                        Button("Add to Song") { document.add(pattern.id) }.disabled(!document.canAdd)
                        Button("Show in Patterns") { show(pattern) }
                    })
                    .disabled(!document.canAdd)
+    }
+
+    /// Above the pads: the number being typed, or the name of the pattern under the pointer.
+    private var padCaption: String {
+        if !typedDigit.isEmpty { return "Add pattern \(typedDigit)_" }
+        guard let hoveredPad else { return "Add a pattern" }
+        return String(format: "%02d · %@", hoveredPad + 1, library.patterns[hoveredPad].displayName)
     }
 
     /// The selected section by name, with its repeats.
@@ -161,7 +173,7 @@ struct SongView: View {
                         ForEach(0..<Self.columns, id: \.self) { column in
                             let index = row * Self.columns + column
                             if index < placements.count { sectionCell(placements[index], size: cell, dot: dot, total: total) }
-                            else { EmptyCell(size: cell, dot: dot, hasCursor: placements.isEmpty && index == 0) }
+                            else { EmptyCell(size: cell, dot: dot) }
                         }
                     }
                     .frame(height: cell.height)
@@ -317,6 +329,18 @@ struct SongView: View {
         player.playSong(song, library: library, from: section.id)
     }
 
+    private var selectedPatternID: Int? { document.selectedIndex.map { song.sections[$0].patternID } }
+
+    /// Song and Patterns show the same pattern. Coming from Patterns, marks a section that uses the one shown there.
+    /// If the song does not use it, or is playing, Patterns takes the pattern of the marked section instead.
+    private func matchPatterns() {
+        if !isCurrent, let shown = workspace.patternID, shown != selectedPatternID,
+           let section = song.sections.first(where: { $0.patternID == shown }) {
+            document.selection = section.id
+        }
+        if let selectedPatternID { workspace.patternID = selectedPatternID }
+    }
+
     private func show(_ pattern: VolcaPattern) {
         workspace.patternID = pattern.id
         workspace.section = .patterns
@@ -328,8 +352,8 @@ struct SongView: View {
     }
 }
 
-/// One section: its pattern number in a dot, then its repeats. The marked one, where
-/// the song is, has a line to the cursor, where the next pattern goes.
+/// One section: its pattern number in a dot, then its repeats. The colored one
+/// is where the song is. The next pattern goes in after it.
 private struct SectionCell: View, Equatable {
     let number: Int
     let repeats: Int
@@ -342,20 +366,8 @@ private struct SectionCell: View, Equatable {
     let isRelated: Bool
     let isDropTarget: Bool
 
-    /// Where the line ends, clear of the next dot.
-    private var end: CGFloat { size.width - Theme.Stroke.strong * 2 }
-
     var body: some View {
-        let countStart = dot + Theme.Stroke.strong
-        let countWidth = CGFloat("×\(repeats)".count) * Theme.Layout.stepCharacter
-        let lineStart = repeats > 1 ? countStart + countWidth + Theme.Stroke.strong : dot
         ZStack(alignment: .leading) {
-            if isSelected {
-                Rectangle().fill(Theme.accent)
-                    .frame(width: max(0, end - lineStart), height: Theme.Stroke.rule)
-                    .offset(x: lineStart)
-                SongCursor(height: size.height).offset(x: end)
-            }
             Text("\(number)").themeText(Theme.Text.step)
                 .foregroundStyle(isSelected ? Theme.bg : isRelated ? Theme.ink : Theme.muted)
                 .frame(width: dot, height: dot)
@@ -367,7 +379,7 @@ private struct SectionCell: View, Equatable {
             if repeats > 1 {
                 Text("×\(repeats)").themeText(Theme.Text.step).foregroundStyle(Theme.soft)
                     .fixedSize()
-                    .offset(x: countStart)
+                    .offset(x: dot + Theme.Stroke.strong)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .leading)
@@ -403,24 +415,11 @@ private struct LapRing: View {
 private struct EmptyCell: View {
     let size: CGSize
     let dot: CGFloat
-    let hasCursor: Bool
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            Circle().fill(Theme.dot).frame(width: Theme.Layout.offDot, height: Theme.Layout.offDot).frame(width: dot)
-            if hasCursor { SongCursor(height: size.height) }
-        }
-        .frame(width: size.width, height: size.height, alignment: .leading)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct SongCursor: View {
-    let height: CGFloat
-
-    var body: some View {
-        Rectangle().fill(Theme.accent)
-            .frame(width: Theme.Stroke.strong, height: max(0, height - Theme.Space.x8))
+        Circle().fill(Theme.dot).frame(width: Theme.Layout.offDot, height: Theme.Layout.offDot).frame(width: dot)
+            .frame(width: size.width, height: size.height, alignment: .leading)
+            .accessibilityHidden(true)
     }
 }
 
@@ -439,7 +438,8 @@ private struct SongHeader: View {
                     TransportButton(symbol: "dice.fill", label: "New random name", glyph: Theme.Layout.titleGlyph, action: document.randomizeName)
                         .offset(x: Theme.Layout.transportButton)
                 }
-            SongTitle(document: document, finished: finished)
+            EditableTitle(label: "Song", title: document.song.displayName, name: document.song.name, draft: $document.nameDraft,
+                          limit: VolcaSong.maximumNameLength, commit: document.commitName, finished: finished)
                 .padding(.top, Theme.Layout.titleGap)
             TempoReadout(tempo: Binding(get: { document.song.tempo }, set: { tempo in document.edit { $0.tempo = tempo } }), isEditing: $editingTempo)
                 .frame(height: Theme.Layout.target)
