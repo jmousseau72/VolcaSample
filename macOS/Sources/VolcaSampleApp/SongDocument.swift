@@ -73,6 +73,16 @@ final class SongDocument: ObservableObject {
         song = next
     }
 
+    /// Follows the tempo set in Patterns. A song nobody has started stays untouched,
+    /// so that there is nothing to save or undo.
+    func followTempo(_ tempo: Int) {
+        guard tempo != song.tempo else { return }
+        if song.sections.isEmpty, fileURL == nil, !hasUnsavedChanges {
+            song.tempo = tempo
+            saved.tempo = tempo
+        } else { edit { $0.tempo = tempo } }
+    }
+
     func undo() {
         guard let previous = undoStack.popLast() else { return }
         redoStack.append(song)
@@ -149,7 +159,7 @@ final class SongDocument: ObservableObject {
     func new(library: VolcaLibrary?) {
         Task {
             guard await confirmReplacement(action: "Create New Song", library: library) else { return }
-            replace(with: VolcaSong(name: SongName.random(replacing: song.name)), url: nil)
+            replace(with: VolcaSong(name: SongName.random(replacing: song.name), tempo: song.tempo), url: nil)
         }
     }
 

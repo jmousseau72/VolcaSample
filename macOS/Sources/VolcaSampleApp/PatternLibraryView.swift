@@ -41,7 +41,7 @@ struct PatternLibraryView: View {
         .onChange(of: selection) { _, _ in
             if connection.patternNameDraft?.patternID != selection { connection.commitPatternName() }
             editedPart = nil
-            followSelection()
+            player.followSelection(selected, samples: library.samples)
         }
         .onChange(of: selected) { _, pattern in if let pattern { player.updatePattern(pattern, samples: library.samples) } }
         .onChange(of: workspace.request, initial: true) { _, request in
@@ -76,7 +76,7 @@ struct PatternLibraryView: View {
     @ViewBuilder
     private var leftColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(selected.map { String(format: "Pattern %02d", $0.id + 1) } ?? "Patterns")
+            Text(selected.map { String(format: "Pattern %02d", $0.id + 1) + (isQueued ? " · next" : "") } ?? "Patterns")
                 .themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
             EditableTitle(label: "Pattern", title: selected?.displayName ?? "No pattern", name: selected?.name ?? "", draft: nameDraft,
                           limit: 32, asciiOnly: true, isEnabled: canEdit && selected != nil, commit: connection.commitPatternName)
@@ -137,17 +137,11 @@ struct PatternLibraryView: View {
     }
 
     private var isPlaying: Bool {
-        selected.map { player.playhead.target == .pattern($0.id) && player.playhead.state == .playing } ?? false
+        selected.map { player.playhead.target == .pattern($0.id) || isQueued } ?? false && player.playhead.state == .playing
     }
 
-    /// With Loop on, playback moves to the newly selected pattern and starts at its first step.
-    /// Anything else that was playing or paused stops.
-    private func followSelection() {
-        guard let target = player.playhead.target, target != selected.map({ .pattern($0.id) }) else { return }
-        if case .pattern = target, player.playhead.state == .playing, player.loopPattern, let selected, selected.activeSteps != 0 {
-            player.playPattern(selected, samples: library.samples)
-        } else { player.stop() }
-    }
+    /// Waits for the playing pattern to reach its end.
+    private var isQueued: Bool { selected != nil && player.queuedPattern == selected?.id }
 
     private var isAuditioning: Bool {
         guard player.playhead.state == .playing, case .sample = player.playhead.target else { return false }

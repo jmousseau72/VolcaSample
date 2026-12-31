@@ -13,7 +13,7 @@ open build/macOS/VolcaSample.app
 
 The script uses the release configuration and signs the application bundle ad hoc for local use. If the standalone Command Line Tools are selected and XCTest is unavailable, select the installed Xcode toolchain for the command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. See [build instructions](../docs/BUILD.md#build-the-native-macos-app).
 
-Run the tests with `swift test --package-path macOS`. All 90 tests passed for this milestone. They cover identification, stale echoes, fragmented SysEx, MIDI 1.0 Universal MIDI Packet framing, endpoint pairing, KORG 7-bit packing, catalog and PCM reads, sample conversion and editing, library archives, blank pattern initialization, part and step editing, preview effects, WAV mixes and stems, MIDI export/import and verified device writes. The automated suite uses generated fixtures and simulated transfers, so it can run without a connected Volca. See [native macOS validation](../docs/TESTING.md#native-macos-validation) for physical device checks.
+Run the tests with `swift test --package-path macOS`. All 91 tests passed for this milestone. They cover identification, stale echoes, fragmented SysEx, MIDI 1.0 Universal MIDI Packet framing, endpoint pairing, KORG 7-bit packing, catalog and PCM reads, sample conversion and editing, library archives, blank pattern initialization, part and step editing, preview effects, WAV mixes and stems, MIDI export/import and verified device writes. The automated suite uses generated fixtures and simulated transfers, so it can run without a connected Volca. See [native macOS validation](../docs/TESTING.md#native-macos-validation) for physical device checks.
 
 ## Quick start
 
@@ -70,7 +70,7 @@ Hardware and file validation: the complete 151-sample library was saved via the 
 ## Local audio previews
 
 - In **Samples**, selecting a sample with downloaded audio auditions it automatically. Turn off **View → Audition on Select** to browse quietly. A speaker shows beside the name of the sample that is playing. Use the play button or double-click an occupied sample to hear it again. The waveform playhead and time readout follow playback.
-- In **Patterns**, select a pattern and press **Play** or choose **Play Pattern** in the context menu of its pad. Click the tempo to set it from 40 to 240 BPM (120 BPM by default) and enable or disable looping. With looping on, selecting another pattern during playback starts that pattern from its first step. A line in the pattern grid marks the running step.
+- In **Patterns**, select a pattern and press **Play** or choose **Play Pattern** in the context menu of its pad. Click the tempo to set it from 40 to 240 BPM (120 BPM by default) and enable or disable looping. With looping on, selecting another pattern during playback starts that pattern, from its first step, when the current one reaches its end. A line in the pattern grid marks the running step.
 - Both views share play, pause, resume and stop. Volume and reverb are in **Playback → Preview Levels…**. The part editor has the same reverb amount, dimmed while Reverb is off. Press Space to toggle playback and Command+Period to stop.
 - The audio output stays open for 30 seconds after a preview ends or pauses, so the next one starts without a delay. Stopping playback releases it at once.
 
@@ -86,7 +86,7 @@ The effects tests verify pitch-rate changes in both directions, four-point motio
 
 - **Song** shows each section as a dot with its pattern number, 16 to a row. The 16 rows hold the longest possible song. Choose a pattern pad or type its number to add it after the selected section. A circle on a pad marks a pattern that has hits. A section is one pattern and how often it repeats, from 1 to 64 times. A song holds up to 256 sections. Drag a section to move it. Its context menu can change its pattern, duplicate or remove it.
 - **Play** starts at the selected section. Selecting another one while the song plays or is paused moves the playhead there.
-- The song has its own tempo, from 40 to 240 BPM. A skipped step takes no time, just as in Patterns, and a fully skipped pattern plays as 16 silent steps. Sounds ring on into the next section unless the part changes its sample there or is muted.
+- The song and **Patterns** share one tempo, from 40 to 240 BPM. It is saved with the song, and opening a song restores it. A skipped step takes no time, just as in Patterns, and a fully skipped pattern plays as 16 silent steps. Sounds ring on into the next section unless the part changes its sample there or is muted.
 - A song stores pattern slots, not copies. Editing a pattern changes every section that uses it.
 - The colored dot is where the song is: it follows playback, and edits go there. While the song plays, a ring runs around it once for each pass of the pattern. Beside Play, the small buttons stop, go to the previous section, and go to the next section. Pause keeps the exact place. Stop keeps the section, and pressing it again goes back to the first one.
 - A new song starts with a random name. Click the name to type your own, or the dice for another random one.

@@ -106,8 +106,8 @@ struct HelpTopic: Identifiable {
                 Entry("Motion", "Plays knob movements stored in the pattern. They replace the value you set wherever they were recorded."),
             ]),
             Group("Play and create", [
-                Entry("Tempo", "Click the BPM to type a tempo from 40 to 240. The Volca does not store it with a pattern."),
-                Entry("Loop", "Repeats the pattern until you stop it. Select another pattern while it plays and that one starts from its first step. With Loop off, selecting another pattern stops playback."),
+                Entry("Tempo", "Click the BPM to type a tempo from 40 to 240. Song uses the same tempo. The Volca does not store it with a pattern."),
+                Entry("Loop", "Repeats the pattern until you stop it. Select another pattern while it plays and that one starts, from its first step, when the playing one reaches its end. Until then its number is marked next. With Loop off, selecting another pattern stops playback."),
                 Entry("New Pattern…", "In the File menu. Starts an empty pattern in the slot you choose, with a name, a length and ten samples."),
                 Entry("Copy and paste", "⌘C copies the selected pattern. Select another pad and press ⌘V to replace that pattern with the copy: its name, steps, hits, samples, sound settings and recorded motion. Both are also in the Edit menu and when you right-click a pad. In a text field they copy and paste text as usual."),
                 Entry("Undo", "⌘Z and ⇧⌘Z step through the changes to the selected pattern. Each pattern has its own history."),
@@ -149,7 +149,7 @@ struct HelpTopic: Identifiable {
             Group("What is and is not kept", [
                 Entry("Kept", "Note positions, velocity as level, pan (controller 10), and pitch with Sampler tracks."),
                 Entry("Not kept", "Note lengths, pitch bend, tempo changes, other controllers, plug-ins and instruments."),
-                Entry("Tempo", "Turn on the BPM switch to preview at the file's first tempo. The Volca keeps its own tempo."),
+                Entry("Tempo", "Turn on the BPM switch to preview at the file's first tempo, which also becomes the song's. The Volca keeps its own tempo."),
             ]),
             Group("A whole arrangement", [
                 Entry("Import, then chain", "Import up to 16 sections into 16 patterns, then put them in order in Song. A bar that repeats needs only one pattern."),
@@ -186,7 +186,7 @@ struct HelpTopic: Identifiable {
                 Entry("Previous, Next", "The small arrows beside Stop go one section back or forward, and from one end of the song to the other. The song keeps playing or stays paused."),
                 Entry("Jump", "Select another section while the song plays and playback moves there. If it is paused, it stays paused at the new place. Home goes back to the top."),
                 Entry("Play from Here", "Double-click a section, or use its context menu."),
-                Entry("Tempo", "Each song has its own tempo, separate from the one in Patterns."),
+                Entry("Tempo", "Shared with Patterns: change it in one and the other follows. It is saved with the song, and opening a song brings its tempo back."),
                 Entry("Loop", "Starts again at the top when the song ends. Without it, the song stops and goes back to the first section."),
             ]),
             Group("How patterns join", [

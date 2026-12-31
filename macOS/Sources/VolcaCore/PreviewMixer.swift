@@ -139,6 +139,9 @@ public struct PreviewMixer {
     private var target: PreviewTarget?
     private var sample: VolcaSample?
     private var pattern: PatternPreviewPlan?
+    private var queued: PatternPreviewPlan?
+    /// Kept until the next change from the main thread, so the audio thread never frees it.
+    private var replaced: PatternPreviewPlan?
     private var state: PreviewState = .stopped
     private var samplePosition = 0.0
     private var patternPosition = 0
@@ -160,6 +163,9 @@ public struct PreviewMixer {
     }
 
     public init() {}
+
+    /// The pattern that starts when the playing one reaches its end.
+    public var queuedPatternID: Int? { queued?.pattern.id }
 
     static func cycleFrameCount(activeSteps: Int, tempo: Int) -> Int {
         let bpm = max(40, min(240, tempo))
@@ -198,6 +204,26 @@ public struct PreviewMixer {
         target = plan.song == nil ? .pattern(plan.pattern.id) : .song
         pattern = plan
         sample = nil
+    }
+
+    /// Start another pattern when the playing one reaches its end. Queuing the pattern
+    /// that is already playing cancels the change.
+    public mutating func queuePattern(_ plan: PatternPreviewPlan) {
+        guard case .pattern(let current) = target, state != .stopped, plan.song == nil else { return }
+        replaced = nil
+        queued = plan.pattern.id == current ? nil : plan
+    }
+
+    /// Sounds ring on, as between the sections of a song, unless the part is muted or changes its sample.
+    private mutating func startQueuedPattern(_ next: PatternPreviewPlan, after previous: PatternPreviewPlan) {
+        for part in voices.indices {
+            let old = previous.pattern.tracks[part], new = next.pattern.tracks[part]
+            if !new.enabled || old.sampleIndex != new.sampleIndex { voices[part].silence() }
+        }
+        replaced = previous
+        target = .pattern(next.pattern.id)
+        pattern = next
+        queued = nil
     }
 
     /// Replace the playing sequence with an edited plan while retaining its musical
@@ -268,6 +294,8 @@ public struct PreviewMixer {
 
     public mutating func stop() {
         state = .stopped
+        queued = nil
+        replaced = nil
         rewind()
     }
 
@@ -330,7 +358,11 @@ public struct PreviewMixer {
             patternPosition += bpm
             let cycleUnits = pattern.activeSteps.count * Self.stepUnits
             if patternPosition >= cycleUnits {
-                if loopPattern {
+                if let queued {
+                    patternPosition -= cycleUnits
+                    lastOrdinal = -1
+                    startQueuedPattern(queued, after: pattern)
+                } else if loopPattern {
                     patternPosition -= cycleUnits
                     lastOrdinal = -1
                 } else {

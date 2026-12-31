@@ -70,6 +70,8 @@ private final class LockedPreviewMixer: @unchecked Sendable {
 @MainActor
 final class AudioPreviewPlayer: ObservableObject {
     @Published private(set) var playhead = PreviewPlayhead.idle
+    /// The pattern that starts when the playing one reaches its end.
+    @Published private(set) var queuedPattern: Int?
     @Published private(set) var error: String?
     /// Counts the songs that played to their end, as opposed to being stopped.
     @Published private(set) var finishedSongs = 0
@@ -83,7 +85,7 @@ final class AudioPreviewPlayer: ObservableObject {
     @Published var loopPattern = true {
         didSet { if playhead.target != .song { mixer.change { $0.loopPattern = loopPattern } } }
     }
-    /// Songs normally play once, and keep their own tempo.
+    /// Songs normally play once.
     @Published var loopSong = false {
         didSet { if playhead.target == .song { mixer.change { $0.loopPattern = loopSong } } }
     }
@@ -151,15 +153,30 @@ final class AudioPreviewPlayer: ObservableObject {
 
     func togglePattern(_ pattern: VolcaPattern, samples: [VolcaSample]) {
         if toggleCurrent(.pattern(pattern.id)) { return }
+        // While it waits its turn, pause and play act on the pattern before it.
+        if queuedPattern == pattern.id, let target = playhead.target, toggleCurrent(target) { return }
         playPattern(pattern, samples: samples)
     }
 
+    /// With Loop on, a playing pattern finishes before the selected one starts.
+    /// Anything else that was playing or paused stops.
+    func followSelection(_ pattern: VolcaPattern?, samples: [VolcaSample]) {
+        guard let target = playhead.target else { return }
+        guard case .pattern = target, playhead.state != .stopped, let pattern, pattern.activeSteps != 0,
+              target == .pattern(pattern.id) || (playhead.state == .playing && loopPattern) else { stop(); return }
+        do {
+            let plan = try PatternPreviewPlan(pattern: pattern, samples: samples)
+            mixer.change { $0.queuePattern(plan) }
+            refreshPlayhead()
+        } catch { fail(error.localizedDescription) }
+    }
+
     func updatePattern(_ pattern: VolcaPattern, samples: [VolcaSample]) {
-        guard playhead.target == .pattern(pattern.id), playhead.state != .stopped else { return }
+        guard playhead.target == .pattern(pattern.id) || queuedPattern == pattern.id, playhead.state != .stopped else { return }
         guard pattern.activeSteps != 0 else { stop(); return }
         do {
             let plan = try PatternPreviewPlan(pattern: pattern, samples: samples)
-            mixer.change { $0.updatePattern(plan) }
+            mixer.change { if $0.queuedPatternID == pattern.id { $0.queuePattern(plan) } else { $0.updatePattern(plan) } }
             refreshPlayhead()
         } catch { fail(error.localizedDescription) }
     }
@@ -300,7 +317,8 @@ final class AudioPreviewPlayer: ObservableObject {
     }
 
     private func refreshPlayhead(stepChangesOnly: Bool = false) {
-        let next = mixer.change { $0.playhead }
+        let (next, queued) = mixer.change { ($0.playhead, $0.queuedPatternID) }
+        if queued != queuedPattern { queuedPattern = queued }
         // Redrawing a whole screen for every tick is unnecessary. Song shows the time
         // at each step, and the pattern playhead moves by itself, using the audio clock.
         if stepChangesOnly, next.step != nil, next.songPosition == playhead.songPosition,

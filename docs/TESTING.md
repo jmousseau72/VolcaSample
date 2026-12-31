@@ -2,7 +2,7 @@
 
 ## Native macOS validation
 
-The macOS 0.1.0 development build passed all 90 Swift tests on Apple Silicon using Xcode's macOS SDK. The [Swift test suite](../macOS/Tests/VolcaCoreTests/) can run with no hardware connected. Use `swift test --package-path macOS` with the full Xcode toolchain.
+The macOS 0.1.0 development build passed all 91 Swift tests on Apple Silicon using Xcode's macOS SDK. The [Swift test suite](../macOS/Tests/VolcaCoreTests/) can run with no hardware connected. Use `swift test --package-path macOS` with the full Xcode toolchain.
 
 | Area | Automated coverage |
 | --- | --- |
@@ -25,7 +25,7 @@ Local application checks also produced 167 batch WAV files (151 samples and 16 p
 
 ### Interface
 
-The 90 tests cover the core library, not the screens. The interface was checked separately on one Mac, with simulated clicks and typing in test windows and by looking at the running app:
+The 91 tests cover the core library, not the screens. The interface was checked separately on one Mac, with simulated clicks and typing in test windows and by looking at the running app:
 
 - Every screen and sheet was rendered in Light, Dark and Onyx, with each dot color on Patterns, Samples, the edit sheet and Import MIDI.
 - Thirty-six switches between the four appearances each repainted in under a tenth of a second.

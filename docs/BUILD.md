@@ -13,7 +13,7 @@ swift test --package-path macOS
 open build/macOS/VolcaSample.app
 ```
 
-Adjust `DEVELOPER_DIR` if Xcode is installed elsewhere. It can be omitted when the full Xcode installation is already selected. The test suite has 90 tests and can run without connecting the instrument.
+Adjust `DEVELOPER_DIR` if Xcode is installed elsewhere. It can be omitted when the full Xcode installation is already selected. The test suite has 91 tests and can run without connecting the instrument.
 
 ### Work in Xcode
 

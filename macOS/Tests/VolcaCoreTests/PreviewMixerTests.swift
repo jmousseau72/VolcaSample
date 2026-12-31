@@ -146,6 +146,52 @@ final class PreviewMixerTests: XCTestCase {
         XCTAssertEqual(summed, expected, accuracy: 0.0000001)
     }
 
+    func testQueuedPatternStartsWhenThePlayingOneEnds() throws {
+        let samples = [try sample(id: 0, values: [16384, 16384]), try sample(id: 1, values: [-16384, -16384])]
+        // Parts 1 and 2 loop, so they ring until something stops them. One step lasts 6,000 frames.
+        let first = try pattern(active: 0b11) { raw in
+            for part in 0..<2 { raw[128 + part * 768 + 2] = 1; raw[128 + part * 768 + 9] = 16 | 2 }
+        }
+        let raw = try pattern(active: 0b10) { raw in
+            raw[128] = 1 // part 1 changes to the other sample, and has no hit here
+            raw[128 + 768 * 2] = 1
+            raw[128 + 768 * 2 + 2] = 0b10
+            raw[128 + 768 * 2 + 9] = 16 | 2
+        }.raw
+        let second = try PatternPreviewPlan(pattern: VolcaPattern(id: 1, raw: raw), samples: samples)
+        let firstPlan = try PatternPreviewPlan(pattern: first, samples: samples)
+        var mixer = PreviewMixer()
+        mixer.queuePattern(second)
+        XCTAssertNil(mixer.queuedPatternID, "nothing is playing")
+        mixer.selectPattern(firstPlan)
+        mixer.play()
+        for _ in 0..<5000 { _ = mixer.renderFrame() }
+        mixer.queuePattern(second)
+        XCTAssertEqual(mixer.queuedPatternID, 1)
+        for _ in 5000..<11_999 { _ = mixer.renderFrame() }
+        XCTAssertEqual(mixer.playhead.target, .pattern(0))
+        let both = mixer.renderFrame().0
+        XCTAssertEqual(mixer.playhead.target, .pattern(1))
+        XCTAssertNil(mixer.queuedPatternID)
+        XCTAssertEqual(mixer.playhead.state, .playing)
+        XCTAssertEqual(mixer.playhead.step, 1)
+        XCTAssertEqual(mixer.playhead.elapsed, 0, accuracy: 0.0001)
+        // Part 1 stopped with its sample change, part 2 rings on and part 3 begins, so the last two cancel out.
+        XCTAssertGreaterThan(both, 0)
+        XCTAssertEqual(mixer.renderFrame().0, 0, accuracy: 0.001)
+
+        // Going back to the playing pattern, or stopping, cancels the change.
+        mixer.queuePattern(firstPlan)
+        XCTAssertEqual(mixer.queuedPatternID, 0)
+        mixer.queuePattern(second)
+        XCTAssertNil(mixer.queuedPatternID)
+        mixer.queuePattern(firstPlan)
+        mixer.pause()
+        XCTAssertEqual(mixer.queuedPatternID, 0)
+        mixer.stop()
+        XCTAssertNil(mixer.queuedPatternID)
+    }
+
     func testLivePatternEditPreservesStepPhaseAndSilencesMutedPart() throws {
         let source = try sample(values: [16384, 16384, 16384])
         let original = try pattern(active: 0b111) { raw in

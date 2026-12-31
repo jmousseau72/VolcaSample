@@ -22,6 +22,9 @@ struct LibraryWorkspace: View {
             if case .active = phase, connection.library != nil, workspace.section != .device { player.prepare() }
         }
         .onChange(of: workspace.section) { _, _ in player.stop() }
+        // Patterns and Song share one tempo.
+        .onChange(of: player.tempo) { _, tempo in song.followTempo(tempo) }
+        .onChange(of: song.song.tempo, initial: true) { _, tempo in if player.tempo != tempo { player.tempo = tempo } }
         .onChange(of: connection.readProgress != nil) { _, reading in
             if reading { player.stop() }
         }
