@@ -8,6 +8,8 @@
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>VolcaDesk</string>
     <key>CFBundleDisplayName</key><string>VolcaDesk</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
@@ -19,6 +21,7 @@
     <array>
         <dict>
             <key>CFBundleTypeName</key><string>Volca Sample 2 Library</string>
+            <key>CFBundleTypeIconFile</key><string>Library</string>
             <key>CFBundleTypeRole</key><string>Editor</string>
             <key>LSHandlerRank</key><string>Alternate</string>
             <key>LSItemContentTypes</key><array><string>com.jmousseau.volcadesk.library</string></array>

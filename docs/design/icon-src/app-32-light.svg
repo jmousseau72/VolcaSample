@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <title>VolcaDesk at 32 pt, light</title>
+  <rect x="2.25" y="2.25" width="27.5" height="27.5" rx="6.25" fill="#f2f2f2" stroke="#d7d3d2" stroke-width="0.5"/>
+  <g fill="#5e5a59">
+    <circle cx="13" cy="7" r="1.25"/>
+    <circle cx="19" cy="7" r="1.25"/>
+    <circle cx="25" cy="7" r="1.25"/>
+    <circle cx="7" cy="13" r="1.25"/>
+    <circle cx="13" cy="13" r="1.25"/>
+    <circle cx="25" cy="13" r="1.25"/>
+    <circle cx="7" cy="19" r="1.25"/>
+    <circle cx="19" cy="19" r="1.25"/>
+    <circle cx="25" cy="19" r="1.25"/>
+    <circle cx="7" cy="25" r="1.25"/>
+    <circle cx="13" cy="25" r="1.25"/>
+    <circle cx="19" cy="25" r="1.25"/>
+  </g>
+  <g fill="#b86e00">
+    <circle cx="7" cy="7" r="2.5"/>
+    <circle cx="19" cy="13" r="2.5"/>
+    <circle cx="13" cy="19" r="2.5"/>
+    <circle cx="25" cy="25" r="2.5"/>
+  </g>
+</svg>

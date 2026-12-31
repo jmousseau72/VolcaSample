@@ -4,7 +4,7 @@
 
 The [Swift package](../macOS/Package.swift) targets macOS 14 and later. The `VolcaCore` target handles Volca data, file formats and preview rendering. `VolcaDeskMac` provides the SwiftUI application and CoreMIDI device connection. The macOS app uses system frameworks and three bundled fonts. It requires no separate audio conversion executable or Windows MIDI helper.
 
-Install Xcode with the macOS SDK and XCTest. Run these commands from the repository root, with the full Xcode toolchain selected:
+Install Xcode 26 or later with the macOS SDK and XCTest. The app icon needs that version. Run these commands from the repository root, with the full Xcode toolchain selected:
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer

@@ -26,7 +26,8 @@ The tests cover `VolcaCore` only. Nothing tests the views, so each step also nee
 | Prompt 5: Device | Done |
 | Prompt 6: edit sample sheet | Done |
 | New Pattern, Import MIDI and Rename sheets (U21) | Done |
-| Prompts 7 and 8: icons, review | Not started |
+| Prompt 7: icons | Done |
+| Prompt 8: review | Not started |
 
 Sections 1 and 2 describe the app before Prompt 1.
 
@@ -64,6 +65,13 @@ Sections 1 and 2 describe the app before Prompt 1.
 - **Same controls.** Every control from the old sheets is still there. Segmented pickers and the tempo checkbox are now pills.
 - **Import MIDI size.** The sheet is 880 × 710 pt, close to the old 950 × 708.
 - **Staging.** The conversion runs when Stage is pressed, because SwiftUI can run Return with an out-of-date action.
+
+### Notes from Prompt 7
+
+- **App icon.** It is an Icon Composer document, because the asset catalog drops dark versions of Mac icons. It has no separate 16 and 32 pt drawings.
+- **Document icon.** Light only. macOS ignores a dark version inside an `.icns`, which settles question 11.
+- **KORG's Librarian** is the default owner of `.vlcspllib` where it is installed, so its icon shows there. Changing that priority is a behaviour change, so it was left alone.
+- [design/README.md](design/README.md) has the sources and the rebuild steps.
 
 ## 1. Current UI
 
