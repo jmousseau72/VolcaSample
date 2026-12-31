@@ -9,7 +9,7 @@ public enum VolcaSongError: LocalizedError, Equatable {
         switch self {
         case .empty: "Add at least one pattern to the song first."
         case .missingPattern(let index): String(format: "Pattern %02d is not in this library.", index + 1)
-        case .invalidFile(let reason): "Invalid VolcaDesk song. \(reason)"
+        case .invalidFile(let reason): "Invalid VolcaSample song. \(reason)"
         }
     }
 }
@@ -55,11 +55,14 @@ public struct VolcaSong: Equatable, Sendable {
     public static func seconds(steps: Int, tempo: Int) -> Double { Double(steps * 15) / Double(tempo) }
 }
 
-/// The .vdsong file: readable JSON, separate from the library because KORG's
+/// The .volcasong file: readable JSON, separate from the library because KORG's
 /// .vlcspllib format has no place for songs.
 public enum VolcaSongFile {
-    public static let fileExtension = "vdsong"
-    private static let format = "volcadesk-song"
+    public static let fileExtension = "volcasong"
+    private static let format = "volcasample-song"
+    /// Songs saved while the app was called VolcaDesk still open.
+    private static let oldFileExtension = "vdsong"
+    private static let oldFormat = "volcadesk-song"
     private static let maximumBytes = 1_048_576
 
     private struct Document: Codable {
@@ -88,6 +91,8 @@ public enum VolcaSongFile {
         }
     }
 
+    public static func isSong(_ url: URL) -> Bool { [fileExtension, oldFileExtension].contains(url.pathExtension.lowercased()) }
+
     public static func encode(_ song: VolcaSong, patterns: [VolcaPattern]) throws -> Data {
         let sections = try song.sections.map { section in
             guard let pattern = patterns.first(where: { $0.id == section.patternID }) else { throw VolcaSongError.missingPattern(section.patternID) }
@@ -99,10 +104,10 @@ public enum VolcaSongFile {
     }
 
     public static func decode(_ data: Data) throws -> Contents {
-        guard data.count <= maximumBytes, let document = try? JSONDecoder().decode(Document.self, from: data), document.format == format else {
-            throw VolcaSongError.invalidFile("The file is not a song saved by VolcaDesk.")
+        guard data.count <= maximumBytes, let document = try? JSONDecoder().decode(Document.self, from: data), [format, oldFormat].contains(document.format) else {
+            throw VolcaSongError.invalidFile("The file is not a song saved by VolcaSample.")
         }
-        guard document.version == 1 else { throw VolcaSongError.invalidFile("It was saved by a newer version of VolcaDesk.") }
+        guard document.version == 1 else { throw VolcaSongError.invalidFile("It was saved by a newer version of VolcaSample.") }
         guard document.name.count <= VolcaSong.maximumNameLength, VolcaSong.tempoRange.contains(document.tempo),
               document.sections.count <= VolcaSong.maximumSections,
               document.sections.allSatisfy({ (1...16).contains($0.pattern) && VolcaSong.Section.repeatRange.contains($0.repeats) }) else {

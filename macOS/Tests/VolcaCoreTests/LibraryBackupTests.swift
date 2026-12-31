@@ -43,9 +43,9 @@ final class LibraryBackupTests: XCTestCase {
         XCTAssertEqual(folder.lastPathComponent, LibraryBackup.folderName("Set", date: date))
         XCTAssertEqual(last?.completed, last?.total)
         XCTAssertTrue(try VolcaLibraryArchive.read(from: folder.appendingPathComponent("Set.vlcspllib")).sameContents(as: library))
-        XCTAssertEqual(try VolcaSongFile.read(from: folder.appendingPathComponent("Songs/Night.vdsong")).song.sections.map(\.repeats), [2])
+        XCTAssertEqual(try VolcaSongFile.read(from: folder.appendingPathComponent("Songs/Night.volcasong")).song.sections.map(\.repeats), [2])
         let files = try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("Songs").path).sorted()
-        XCTAssertEqual(files, ["Night (2).vdsong", "Night.mid", "Night.vdsong", "Night.wav"])
+        XCTAssertEqual(files, ["Night (2).volcasong", "Night.mid", "Night.volcasong", "Night.wav"])
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted(), ["Set MIDI", "Set WAV", "Set.vlcspllib", "Songs"])
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: parent.path).count, 1)
     }

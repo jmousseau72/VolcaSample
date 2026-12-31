@@ -1,4 +1,4 @@
-# VolcaDeskMac
+# VolcaSample
 
 A native macOS sample librarian and pattern editor for the **KORG Volca Sample 2**, based on the open-source [VolcaDesk](https://github.com/SimonArrowhead/VolcaDesk) project. The Mac application uses SwiftUI, CoreMIDI and AVFoundation. See [Design](#design) for how the interface is put together.
 
@@ -11,7 +11,7 @@ The Mac application targets macOS 14 and later, with System, Light, Dark and Ony
 - Import WAV, AIFF, FLAC, MP3 and M4A/AAC audio through the native converter to 31,250 Hz, mono, 16-bit PCM. Trim, rename, normalize, reverse and adjust samples before sending them.
 - Create a new pattern from scratch, assign samples to ten parts, edit up to 16 steps and part parameters, and undo or redo individual pattern edits.
 - Import DAW MIDI format 0 or 1 files with sampler-track or drum-note mapping, quantization or sub-step timing, and conversion across multiple 16-step patterns.
-- Chain patterns into complete songs with repeats and their own tempo, play them, and save them as `.vdsong` files. Export a song as a mix or ten part stems, in both WAV and MIDI.
+- Chain patterns into complete songs with repeats and their own tempo, play them, and save them as `.volcasong` files. Export a song as a mix or ten part stems, in both WAV and MIDI.
 - Save and reopen complete `.vlcspllib` libraries locally. Compare a saved library with the hardware, stage changes and send samples or patterns with full readback verification.
 - Export samples, complete pattern WAV mixes, ten time-aligned WAV stems per pattern, and editable MIDI patterns and parts. Batch exports cover the entire library.
 
@@ -21,37 +21,37 @@ The Mac application targets macOS 14 and later, with System, Light, Dark and Ony
 
 ### Design
 
-The Mac interface has one ground color, thin lanes in place of panels, and one accent color, amber by default, for one thing per screen. Selecting something changes its color, never its weight. Every color, font and spacing value lives in [Theme.swift](macOS/Sources/VolcaDeskMac/Theme.swift). The app and document icons are described in [docs/design](docs/design/README.md), and the finished redesign's spec and boards are in the [archive](docs/archive/ui-redesign/README.md).
+The Mac interface has one ground color, thin lanes in place of panels, and one accent color, amber by default, for one thing per screen. Selecting something changes its color, never its weight. Every color, font and spacing value lives in [Theme.swift](macOS/Sources/VolcaSampleApp/Theme.swift). The app and document icons are described in [docs/design](docs/design/README.md), and the finished redesign's spec and boards are in the [archive](docs/archive/ui-redesign/README.md).
 
 ### Build and run on Mac
 
 Install Xcode, then clone this repository and run from its root:
 
 ```sh
-git clone https://github.com/jmousseau72/VolcaDeskMac.git
-cd VolcaDeskMac
+git clone https://github.com/jmousseau72/VolcaSample.git
+cd VolcaSample
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test --package-path macOS
 ./macOS/build-app.sh
-open build/macOS/VolcaDesk.app
+open build/macOS/VolcaSample.app
 ```
 
 The build script creates a locally ad-hoc-signed application bundle. See [macOS user and developer guide](macOS/README.md) and [build instructions](docs/BUILD.md#build-the-native-macos-app) for Xcode toolchain selection and details.
 
 ### Get started
 
-1. Connect a Volca Sample 2 by USB and open VolcaDesk. Select **Device** to confirm the device and MIDI channel.
+1. Connect a Volca Sample 2 by USB and open VolcaSample. Select **Device** to confirm the device and MIDI channel.
 2. Select **Receive** (Command+D) to retrieve the library. After the audio download completes, use **File → Save Library As…** (Shift+Command+S) to keep a backup. You can also open an existing `.vlcspllib` file without hardware to work locally.
 3. In **Samples**, import, edit and audition audio. In **Patterns**, choose **File → New Pattern…** to start a blank sequence, or **File → Import MIDI…** to convert a DAW file. Edit the step grid and sample parameters, then play the preview.
 4. If the working library was opened from disk, select **Compare** before sending. Select **Send**, review the listed samples and patterns and confirm. Samples go first. Each changed item is read back and compared with the intended data.
 5. In **Song**, choose patterns to add them one after another, set their repeats, and play the result.
 6. Use the export commands in the **File** menu to render your work into WAV or MIDI files for a DAW.
 
-The complete guide is in the app, under **Help → VolcaDesk Help** (Command+?).
+The complete guide is in the app, under **Help → VolcaSample Help** (Command+?).
 
 ### Validation
 
-The Mac test suite passes 87 automated tests. Physical Volca Sample 2 checks verified complete reads of 150 and 151 occupied samples, conversion and sample uploads, library round trips, and exact pattern upload/readback for edited, MIDI-imported and newly created sequences. Temporary diagnostic writes were restored and independently checked against their original device data. See [testing and hardware results](docs/TESTING.md#native-macos-validation).
+The Mac test suite passes 88 automated tests. Physical Volca Sample 2 checks verified complete reads of 150 and 151 occupied samples, conversion and sample uploads, library round trips, and exact pattern upload/readback for edited, MIDI-imported and newly created sequences. Temporary diagnostic writes were restored and independently checked against their original device data. See [testing and hardware results](docs/TESTING.md#native-macos-validation).
 
 ## Original Windows and Web editions
 
@@ -204,6 +204,6 @@ To compare a download or a rebuild, use the [SHA-256 list](https://github.com/Si
 
 This repository contains the native [macOS app and Swift tests](macOS/), the upstream [Windows app](src/), MIDI helper and [tests](tests/), the [web app](web/), an example MIDI file, and packaging scripts. Recordings, local libraries, DAW exports, logs and built Mac application bundles are excluded from Git. The original Windows packages are under the [upstream releases](https://github.com/SimonArrowhead/VolcaDesk/releases).
 
-For a macOS issue, [open an issue in VolcaDeskMac](https://github.com/jmousseau72/VolcaDeskMac/issues/new). For the original Windows or web editions, use the [upstream issue tracker](https://github.com/SimonArrowhead/VolcaDesk/issues/new). Include your version, what you clicked, what you expected and what happened. Remove private paths and device identifiers from screenshots. The Windows app also has **Report a bug**, which opens a draft in your email client.
+For a macOS issue, [open an issue in VolcaSample](https://github.com/jmousseau72/VolcaSample/issues/new). For the original Windows or web editions, use the [upstream issue tracker](https://github.com/SimonArrowhead/VolcaDesk/issues/new). Include your version, what you clicked, what you expected and what happened. Remove private paths and device identifiers from screenshots. The Windows app also has **Report a bug**, which opens a draft in your email client.
 
-VolcaDesk is an independent project with no affiliation to KORG. The project code is available under the [MIT License](LICENSE). See [third-party components](docs/BUILD.md#third-party-components) for the libraries, runtime and build tools.
+VolcaSample is an independent project with no affiliation to KORG. The project code is available under the [MIT License](LICENSE). See [third-party components](docs/BUILD.md#third-party-components) for the libraries, runtime and build tools.

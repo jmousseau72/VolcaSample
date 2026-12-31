@@ -67,7 +67,7 @@ struct LibraryWorkspace: View {
 
     private var windowTitle: String {
         if let url = connection.libraryFileURL { return url.lastPathComponent }
-        return connection.library == nil ? "VolcaDesk" : "Unsaved library"
+        return connection.library == nil ? "VolcaSample" : "Unsaved library"
     }
 
     private var emptyLibrary: some View {

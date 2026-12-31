@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <title>VolcaDesk library, dark</title>
+  <title>VolcaSample library, dark</title>
   <path d="M24 8H82L104 30V120H24Z" fill="#2f2d2b" stroke="#5e5a59" stroke-width="1.5" stroke-linejoin="round"/>
   <path d="M82 8V30H104" fill="none" stroke="#5e5a59" stroke-width="1.5" stroke-linejoin="round"/>
   <g fill="#8e8a89">

@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
-    <key>CFBundleExecutable</key><string>VolcaDeskMac</string>
-    <key>CFBundleIdentifier</key><string>com.jmousseau.volcadeskmac</string>
+    <key>CFBundleExecutable</key><string>VolcaSample</string>
+    <key>CFBundleIdentifier</key><string>com.jmousseau.volcasample</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>CFBundleName</key><string>VolcaDesk</string>
-    <key>CFBundleDisplayName</key><string>VolcaDesk</string>
+    <key>CFBundleName</key><string>VolcaSample</string>
+    <key>CFBundleDisplayName</key><string>VolcaSample</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
@@ -24,22 +24,22 @@
             <key>CFBundleTypeIconFile</key><string>Library</string>
             <key>CFBundleTypeRole</key><string>Editor</string>
             <key>LSHandlerRank</key><string>Default</string>
-            <key>LSItemContentTypes</key><array><string>com.jmousseau.volcadesk.library</string></array>
+            <key>LSItemContentTypes</key><array><string>com.jmousseau.volcasample.library</string></array>
         </dict>
         <dict>
-            <key>CFBundleTypeName</key><string>VolcaDesk Song</string>
+            <key>CFBundleTypeName</key><string>VolcaSample Song</string>
             <key>CFBundleTypeRole</key><string>Editor</string>
             <key>LSHandlerRank</key><string>Owner</string>
-            <key>LSItemContentTypes</key><array><string>com.jmousseau.volcadesk.song</string></array>
+            <key>LSItemContentTypes</key><array><string>com.jmousseau.volcasample.song</string></array>
         </dict>
     </array>
     <key>UTExportedTypeDeclarations</key>
     <array>
         <dict>
-            <key>UTTypeIdentifier</key><string>com.jmousseau.volcadesk.song</string>
-            <key>UTTypeDescription</key><string>VolcaDesk Song</string>
+            <key>UTTypeIdentifier</key><string>com.jmousseau.volcasample.song</string>
+            <key>UTTypeDescription</key><string>VolcaSample Song</string>
             <key>UTTypeConformsTo</key><array><string>public.json</string></array>
-            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>vdsong</string></array></dict>
+            <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>volcasong</string><string>vdsong</string></array></dict>
         </dict>
     </array>
     <key>UTImportedTypeDeclarations</key>
@@ -47,7 +47,7 @@
         <dict>
             <key>UTTypeIconFile</key>
             <string>Library</string>
-            <key>UTTypeIdentifier</key><string>com.jmousseau.volcadesk.library</string>
+            <key>UTTypeIdentifier</key><string>com.jmousseau.volcasample.library</string>
             <key>UTTypeDescription</key><string>Volca Sample 2 Library</string>
             <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.archive</string></array>
             <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>vlcspllib</string></array></dict>

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <title>VolcaDesk, dark</title>
+  <title>VolcaSample, dark</title>
   <rect x="8.75" y="8.75" width="110.5" height="110.5" rx="25.25" fill="#1f1e1c" stroke="#3d3a38" stroke-width="1.5"/>
   <g fill="#7d7978">
     <circle cx="52" cy="28" r="2.5"/>

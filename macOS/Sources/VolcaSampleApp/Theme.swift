@@ -270,7 +270,7 @@ enum Theme {
         /// The app bundle keeps fonts in Resources/Fonts. A build run straight
         /// from the package keeps them in the package's resource bundle.
         private static func fontURL(_ file: String) -> URL? {
-            let packageBundle = Bundle.main.url(forResource: "VolcaDeskMac_VolcaDeskMac", withExtension: "bundle").flatMap(Bundle.init(url:))
+            let packageBundle = Bundle.main.url(forResource: "VolcaSample_VolcaSampleApp", withExtension: "bundle").flatMap(Bundle.init(url:))
             return [Bundle.main.resourceURL, packageBundle?.resourceURL]
                 .compactMap { $0?.appendingPathComponent("Fonts").appendingPathComponent(file) }
                 .first { FileManager.default.fileExists(atPath: $0.path) }

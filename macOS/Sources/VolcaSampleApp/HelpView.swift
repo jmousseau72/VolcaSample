@@ -6,7 +6,7 @@ struct HelpCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .help) {
-            Button("VolcaDesk Help") { openWindow(id: HelpView.windowID) }
+            Button("VolcaSample Help") { openWindow(id: HelpView.windowID) }
                 .keyboardShortcut("?", modifiers: .command)
         }
     }

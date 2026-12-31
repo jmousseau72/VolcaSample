@@ -296,7 +296,7 @@ final class VolcaSongTests: XCTestCase {
 
     func testSongFilesRoundTripAndNoticeAnotherLibrary() throws {
         let (song, library) = try arrangement()
-        let url = try temporaryFolder().appendingPathComponent("song.vdsong")
+        let url = try temporaryFolder().appendingPathComponent("song.volcasong")
         try VolcaSongFile.write(song, patterns: library.patterns, to: url)
         let contents = try VolcaSongFile.read(from: url)
         XCTAssertEqual(contents.song.name, song.name)
@@ -309,7 +309,7 @@ final class VolcaSongTests: XCTestCase {
 
         let text = String(decoding: try Data(contentsOf: url), as: UTF8.self)
         for (from, to) in [("\"tempo\" : 137", "\"tempo\" : 20"), ("\"repeats\" : 2", "\"repeats\" : 0"),
-                           ("\"version\" : 1", "\"version\" : 2"), ("volcadesk-song", "other")] {
+                           ("\"version\" : 1", "\"version\" : 2"), ("volcasample-song", "other")] {
             XCTAssertTrue(text.contains(from))
             XCTAssertThrowsError(try VolcaSongFile.decode(Data(text.replacingOccurrences(of: from, with: to).utf8)))
         }
@@ -326,5 +326,15 @@ final class VolcaSongTests: XCTestCase {
             XCTAssertTrue(Set(next.split(separator: " ")).isDisjoint(with: name.split(separator: " ")))
             name = next
         }
+    }
+
+    func testSongsSavedUnderTheOldNameStillOpen() throws {
+        let old = #"{"format":"volcadesk-song","version":1,"name":"Night","tempo":120,"sections":[{"pattern":2,"patternName":"A","repeats":3}]}"#
+        let contents = try VolcaSongFile.decode(Data(old.utf8))
+        XCTAssertEqual(contents.song.sections.map(\.patternID), [1])
+        XCTAssertEqual(contents.song.sections.map(\.repeats), [3])
+        XCTAssertTrue(VolcaSongFile.isSong(URL(fileURLWithPath: "/a/Night.vdsong")))
+        XCTAssertTrue(VolcaSongFile.isSong(URL(fileURLWithPath: "/a/Night.volcasong")))
+        XCTAssertFalse(VolcaSongFile.isSong(URL(fileURLWithPath: "/a/Night.vlcspllib")))
     }
 }

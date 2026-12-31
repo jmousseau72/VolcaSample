@@ -1,16 +1,16 @@
-# VolcaDesk | volca sample 2
+# VolcaSample | volca sample 2
 
-## VolcaDeskMac 0.1.0
+## VolcaSample 0.1.0
 
 Natywna wersja dla macOS 14 i nowszych używa SwiftUI, CoreMIDI i AVFoundation. W menu **Appearance** wybierzesz wygląd System, Light, Dark lub Onyx (prawie czarny) oraz jeden z sześciu kolorów kropek. Aplikacja dostosowuje się też do zwiększonego kontrastu. Aplikacja działa również z zapisaną lokalnie biblioteką bez podłączonej Volki.
 
-Zainstaluj Xcode, sklonuj [repozytorium VolcaDeskMac](https://github.com/jmousseau72/VolcaDeskMac) i uruchom poniższe polecenia w jego katalogu głównym:
+Zainstaluj Xcode, sklonuj [repozytorium VolcaSample](https://github.com/jmousseau72/VolcaSample) i uruchom poniższe polecenia w jego katalogu głównym:
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 swift test --package-path macOS
 ./macOS/build-app.sh
-open build/macOS/VolcaDesk.app
+open build/macOS/VolcaSample.app
 ```
 
 1. Podłącz Volca Sample 2 przez USB, sprawdź stan w **Device** i wybierz **Receive** (Command+D). Po odczycie 200 slotów, nagrań i 16 patternów zapisz osobną kopię przez **Save Library As…** (Shift+Command+S). Istniejącą bibliotekę `.vlcspllib` otworzysz przez Command+O.
@@ -20,7 +20,7 @@ open build/macOS/VolcaDesk.app
 5. Jeśli bibliotekę otwarto z dysku, użyj **Compare**. Wybierz **Send** i sprawdź numery slotów i patternów. Aplikacja weryfikuje pełne dane po ponownym odczycie. Sample są wysyłane przed patternami.
 6. Eksportuj pliki WAV sampli, miksy patternów, osobne pliki stem lub MIDI całych patternów i tracków. Opcje **Batch WAV Export…** i **Batch MIDI Export…** obejmują całą bibliotekę.
 
-Wersja macOS jest na etapie rozwoju. Wszystkie 87 testów automatycznych przeszło pomyślnie. Próby na urządzeniu potwierdziły odczyt biblioteki, konwersję i transfer sampli oraz import MIDI i tworzenie nowych patternów z pełną weryfikacją. Tymczasowe zmiany na Volce zostały cofnięte. Szczegóły i instrukcje znajdują się w [dokumentacji macOS](../macOS/README.md) i [opisie testów](TESTING.md#native-macos-validation).
+Wersja macOS jest na etapie rozwoju. Wszystkie 88 testów automatycznych przeszło pomyślnie. Próby na urządzeniu potwierdziły odczyt biblioteki, konwersję i transfer sampli oraz import MIDI i tworzenie nowych patternów z pełną weryfikacją. Tymczasowe zmiany na Volce zostały cofnięte. Szczegóły i instrukcje znajdują się w [dokumentacji macOS](../macOS/README.md) i [opisie testów](TESTING.md#native-macos-validation).
 
 ## Wersja Windows 0.2.75 beta i Web (oryginalny VolcaDesk)
 

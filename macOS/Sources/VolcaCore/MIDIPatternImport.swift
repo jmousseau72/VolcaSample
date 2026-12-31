@@ -83,7 +83,7 @@ public struct MIDIPatternImport: Sendable {
         // drum files can be switched to drum-note lanes in the review sheet.
         guard !sequence.notes.isEmpty, sequence.notes.allSatisfy({ $0.channel == 9 }) else { return .samplerTracks }
         // A standalone pitched part 10 also uses channel 10. Its exported
-        // track name lets us distinguish it from VolcaDesk's drum-rack pads.
+        // track name lets us distinguish it from VolcaSample's drum-rack pads.
         let mismatchedExportedPad = sequence.notes.contains { note in
             let words = sequence.trackNames[note.track].split(separator: " ")
             guard words.count >= 4, words[0].lowercased() == "part", let part = Int(words[1]),

@@ -263,7 +263,7 @@ final class MIDIConnection: ObservableObject {
 
     // MARK: Local library files
 
-    private static let libraryType = UTType(importedAs: "com.jmousseau.volcadesk.library", conformingTo: .data)
+    private static let libraryType = UTType(importedAs: "com.jmousseau.volcasample.library", conformingTo: .data)
 
     func openLibrary() {
         guard canOpenLibrary else { return }
@@ -692,12 +692,12 @@ final class MIDIConnection: ObservableObject {
         guard idle else {
             let alert = NSAlert()
             alert.messageText = "Library operation in progress"
-            alert.informativeText = "Finish or cancel the current operation before quitting VolcaDesk."
+            alert.informativeText = "Finish or cancel the current operation before quitting VolcaSample."
             alert.addButton(withTitle: "OK")
             alert.runModal()
             return false
         }
-        return await confirmLibraryReplacement(action: "Quit", heading: "Quit VolcaDesk?")
+        return await confirmLibraryReplacement(action: "Quit", heading: "Quit VolcaSample?")
     }
 
     private func confirmLibraryReplacement(action: String, heading: String = "Replace the current working library?") async -> Bool {
@@ -824,7 +824,7 @@ final class MIDIConnection: ObservableObject {
     }
 
     private func start() {
-        let status = MIDIClientCreateWithBlock("VolcaDesk" as CFString, &client) { [weak self] _ in
+        let status = MIDIClientCreateWithBlock("VolcaSample" as CFString, &client) { [weak self] _ in
             DispatchQueue.main.async { self?.discover(forceCheck: false) }
         }
         guard status == noErr else {
@@ -832,7 +832,7 @@ final class MIDIConnection: ObservableObject {
             fail("CoreMIDI could not start (\(status)).")
             return
         }
-        let outputStatus = MIDIOutputPortCreate(client, "VolcaDesk Out" as CFString, &output)
+        let outputStatus = MIDIOutputPortCreate(client, "VolcaSample Out" as CFString, &output)
         guard outputStatus == noErr else {
             MIDIClientDispose(client)
             client = 0
@@ -1086,7 +1086,7 @@ final class MIDIConnection: ObservableObject {
     }
 
     private func openInput(_ endpoint: MIDIEndpointRef, generation current: Int) throws {
-        let status = MIDIInputPortCreateWithProtocol(client, "VolcaDesk In" as CFString, ._1_0, &input) { [weak self] packetList, _ in
+        let status = MIDIInputPortCreateWithProtocol(client, "VolcaSample In" as CFString, ._1_0, &input) { [weak self] packetList, _ in
             let bytes = Self.copyBytes(packetList)
             DispatchQueue.main.async { self?.receive(bytes, generation: current) }
         }

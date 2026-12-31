@@ -1,4 +1,4 @@
-/// The text of Help → VolcaDesk Help. Terms match the wording on screen.
+/// The text of Help → VolcaSample Help. Terms match the wording on screen.
 struct HelpTopic: Identifiable {
     struct Entry: Identifiable {
         let term: String
@@ -46,7 +46,7 @@ struct HelpTopic: Identifiable {
     }
 
     static let all: [HelpTopic] = [
-        HelpTopic("Getting started", "VolcaDesk edits the samples and patterns of a KORG Volca Sample 2. You can work with the instrument connected, or on a saved library without it.", [
+        HelpTopic("Getting started", "VolcaSample edits the samples and patterns of a KORG Volca Sample 2. You can work with the instrument connected, or on a saved library without it.", [
             Group("With a Volca", [
                 Entry("1. Connect", "Plug the Volca into your Mac with a USB cable, turn it on and stop its sequencer. The top row says when it is connected."),
                 Entry("2. Receive", "Choose Receive in the top row, or press ⌘D. The names and patterns arrive first, then the audio of each sample."),
@@ -134,7 +134,7 @@ struct HelpTopic: Identifiable {
                 Entry("Sampler tracks", "One part for each MIDI track and channel. Use it for melodies, bass lines, or drums with one sound per track. Notes also set the pitch."),
                 Entry("Root", "With Sampler tracks, the note that plays the sample at its own pitch. It is 60 to begin with. Pitch can go 24 semitones up or down."),
                 Entry("Drum notes", "One part for each different note. Use it when a whole kit is on one track. Pitch is not changed."),
-                Entry("Files from VolcaDesk", "MIDI exported by this app names its parts and slots, so they are matched for you."),
+                Entry("Files from VolcaSample", "MIDI exported by this app names its parts and slots, so they are matched for you."),
             ]),
             Group("Reading the result line", [
                 Entry("Hits", "Notes that become hits in the selected sections."),
@@ -161,7 +161,7 @@ struct HelpTopic: Identifiable {
                 Entry("Everything is shifted", "The clip did not start at the beginning of the file. Move it to bar 1 in your DAW and export it again."),
             ]),
         ]),
-        HelpTopic("Song", "Chains patterns into a full arrangement. Songs belong to VolcaDesk and are not sent to the Volca.", [
+        HelpTopic("Song", "Chains patterns into a full arrangement. Songs belong to VolcaSample and are not sent to the Volca.", [
             Group("Read the grid", [
                 Entry("Dots", "Each dot is a section, and the number in it is its pattern. The song runs left to right, 16 sections to a row."),
                 Entry("×2, ×3…", "How often the section plays in a row."),
@@ -200,7 +200,7 @@ struct HelpTopic: Identifiable {
                 Entry("Where it is used", "The name is suggested for the song file and used in the names of exported files."),
             ]),
             Group("Song files", [
-                Entry("Save Song", "⌥⌘S saves the order, repeats, tempo and name as a .vdsong file. Save Library is separate."),
+                Entry("Save Song", "⌥⌘S saves the order, repeats, tempo and name as a .volcasong file. Save Library is separate."),
                 Entry("Keep both files", "A song does not contain its patterns or samples. Save the library as well, and open both to carry on."),
                 Entry("Another library", "If the open library has other pattern names than when the song was saved, a message says which."),
             ]),
@@ -243,10 +243,10 @@ struct HelpTopic: Identifiable {
                 Entry("Long samples", "USB MIDI is slow. A three-second sample can take more than a minute."),
             ]),
         ]),
-        HelpTopic("Files", "VolcaDesk saves two kinds of file, and never overwrites one without you choosing to save.", [
+        HelpTopic("Files", "VolcaSample saves two kinds of file, and never overwrites one without you choosing to save.", [
             Group("Kinds of file", [
                 Entry(".vlcspllib", "A library with every sample and pattern. KORG's own librarian uses the same format."),
-                Entry(".vdsong", "A song. It refers to patterns by number, so keep it with its library."),
+                Entry(".volcasong", "A song. Older songs that end in .vdsong still open. It refers to patterns by number, so keep it with its library."),
             ]),
             Group("Saving", [
                 Entry("Save Library", "Needs the audio of every sample. If some is missing, choose Device → Retry Missing Audio."),

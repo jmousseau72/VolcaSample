@@ -1,8 +1,8 @@
-# VolcaDesk UI redesign: prompts for Claude Code
+# VolcaSample UI redesign: prompts for Claude Code
 
 ## Setup (once)
 
-1. Put `VolcaDesk-UI-Redesign-Spec.md` in the repo at `docs/ui-redesign-spec.md`.
+1. Put `VolcaSample-UI-Redesign-Spec.md` in the repo at `docs/ui-redesign-spec.md`.
 2. Export the boards from the design canvas as PNG and save them in `docs/design/` with these names: `patterns-dark.png`, `patterns-light.png`, `samples-dark.png`, `samples-light.png`, `device-dark.png`, `device-light.png`, `edit-sheet-dark.png`, `edit-sheet-light.png`, `icons.png`.
 3. Work on a branch (`ui-dots`). Run the prompts in order, one per session or one per commit. Review and build after each before moving on.
 4. Add the block below to the repo's `CLAUDE.md` so every session carries it.

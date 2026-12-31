@@ -25,7 +25,7 @@ final class SongDocument: ObservableObject {
     @Published private var redoStack: [VolcaSong] = []
     private var contents: VolcaSongFile.Contents?
 
-    static let fileType = UTType(exportedAs: "com.jmousseau.volcadesk.song", conformingTo: .json)
+    static let fileType = UTType(exportedAs: "com.jmousseau.volcasample.song", conformingTo: .json)
 
     var hasUnsavedChanges: Bool { song != saved }
     var canUndo: Bool { !undoStack.isEmpty }
@@ -210,7 +210,7 @@ final class SongDocument: ObservableObject {
             panel.directoryURL = fileURL?.deletingLastPathComponent()
             panel.nameFieldStringValue = fileURL?.deletingPathExtension().lastPathComponent ?? WAVExport.fileNameComponent(song.displayName)
             guard panel.runModal() == .OK, let selected = panel.url else { return false }
-            url = selected.pathExtension.lowercased() == VolcaSongFile.fileExtension ? selected : selected.appendingPathExtension(VolcaSongFile.fileExtension)
+            url = VolcaSongFile.isSong(selected) ? selected : selected.appendingPathExtension(VolcaSongFile.fileExtension)
         }
         do {
             try VolcaSongFile.write(song, patterns: library.patterns, to: url)
@@ -236,7 +236,7 @@ final class SongDocument: ObservableObject {
         let folders = Set([libraryURL, fileURL].compactMap { $0?.deletingLastPathComponent().standardizedFileURL })
         for folder in folders.sorted(by: { $0.path < $1.path }) {
             let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
-            for url in files.sorted(by: { $0.path < $1.path }) where url.pathExtension.lowercased() == VolcaSongFile.fileExtension {
+            for url in files.sorted(by: { $0.path < $1.path }) where VolcaSongFile.isSong(url) {
                 if !open.sections.isEmpty, url.standardizedFileURL == fileURL?.standardizedFileURL { continue }
                 // Something else that only has the extension is not a song.
                 if let song = try? LibraryBackup.Song(contentsOf: url, patterns: library.patterns) { songs.append(song) }

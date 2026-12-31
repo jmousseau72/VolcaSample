@@ -3,7 +3,7 @@ import AppKit
 import VolcaCore
 
 @MainActor
-private final class VolcaDeskApplicationDelegate: NSObject, NSApplicationDelegate {
+private final class VolcaSampleApplicationDelegate: NSObject, NSApplicationDelegate {
     weak var connection: MIDIConnection?
     weak var song: SongDocument?
 
@@ -27,8 +27,8 @@ private final class VolcaDeskApplicationDelegate: NSObject, NSApplicationDelegat
 }
 
 @main
-struct VolcaDeskApp: App {
-    @NSApplicationDelegateAdaptor(VolcaDeskApplicationDelegate.self) private var applicationDelegate
+struct VolcaSampleApp: App {
+    @NSApplicationDelegateAdaptor(VolcaSampleApplicationDelegate.self) private var applicationDelegate
     @AppStorage("appearance") private var appearance: Appearance = .system
     @AppStorage("dotColor") private var dotColor: DotColor = .amber
     @StateObject private var connection = MIDIConnection()
@@ -56,7 +56,7 @@ struct VolcaDeskApp: App {
     }
 
     var body: some Scene {
-        Window("VolcaDesk", id: "connection") {
+        Window("VolcaSample", id: "connection") {
             LibraryWorkspace(connection: connection, player: player, workspace: workspace, song: song)
                 .themeAppearance(appearance, dotColor: dotColor)
                 .onAppear {
@@ -64,7 +64,7 @@ struct VolcaDeskApp: App {
                     applicationDelegate.song = song
                 }
                 .onOpenURL { url in
-                    if url.pathExtension.lowercased() == VolcaSongFile.fileExtension { song.open(url, library: connection.library, opened: showSong) }
+                    if VolcaSongFile.isSong(url) { song.open(url, library: connection.library, opened: showSong) }
                     else { connection.openLibrary(at: url) }
                 }
         }
@@ -182,7 +182,7 @@ struct VolcaDeskApp: App {
             }
         }
 
-        Window("VolcaDesk Help", id: HelpView.windowID) {
+        Window("VolcaSample Help", id: HelpView.windowID) {
             HelpView().themeAppearance(appearance, dotColor: dotColor)
         }
         .defaultSize(Theme.Layout.helpWindow)

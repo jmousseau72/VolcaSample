@@ -192,7 +192,7 @@ public enum WAVExport {
         guard url.isFileURL else { throw WAVExportError.invalidDestination }
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        let temporary = url.deletingLastPathComponent().appendingPathComponent(".VolcaDesk-\(UUID().uuidString).tmp")
+        let temporary = url.deletingLastPathComponent().appendingPathComponent(".VolcaSample-\(UUID().uuidString).tmp")
         let manager = FileManager.default
         guard manager.createFile(atPath: temporary.path, contents: nil) else { throw WAVExportError.invalidDestination }
         defer { try? manager.removeItem(at: temporary) }

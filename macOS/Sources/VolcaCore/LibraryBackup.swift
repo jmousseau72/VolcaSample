@@ -1,6 +1,6 @@
 import Foundation
 
-/// A folder with everything: the library and songs to open again in VolcaDesk,
+/// A folder with everything: the library and songs to open again in VolcaSample,
 /// and WAV and MIDI copies for other apps. Nothing here goes to the Volca.
 public enum LibraryBackup {
     public struct Song: Sendable {

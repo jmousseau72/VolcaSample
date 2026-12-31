@@ -7,4 +7,4 @@ The redesign of the Mac interface was finished on 2026-12-30. These files record
 - [prompts.md](prompts.md): the working instructions, unchanged, so the paths in it are the old ones
 - [boards](boards): the reference images for each screen
 
-The current values are in [Theme.swift](../../../macOS/Sources/VolcaDeskMac/Theme.swift). The icon board and icon sources are still in use, in [docs/design](../../design/README.md).
+The current values are in [Theme.swift](../../../macOS/Sources/VolcaSampleApp/Theme.swift). The icon board and icon sources are still in use, in [docs/design](../../design/README.md).

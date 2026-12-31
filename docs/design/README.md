@@ -26,4 +26,4 @@ After changing an SVG file in `icon-src`, run this from the repository root:
 
 - macOS draws the app icon's outer shape and edge highlight, in place of the board's hairline.
 - `AppIcon.icon` has one drawing for every size. It uses the board's 64 pt version, whose neutral dots are larger, so they stay visible when the icon is small. macOS 27 clipped and reframed the separate 16 and 32 pt drawings when they were tried through an asset catalog.
-- Library files show another app's icon if that app is the default owner of `.vlcspllib`, as KORG's Librarian is. VolcaDesk registers as an alternate.
+- Library files show another app's icon if that app is the default owner of `.vlcspllib`, as KORG's Librarian is. VolcaSample registers as an alternate.

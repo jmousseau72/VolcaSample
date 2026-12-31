@@ -99,7 +99,7 @@ enum ExportDirectory {
         defer { if accessed { parent.stopAccessingSecurityScopedResource() } }
         try Task.checkCancellation()
         let manager = FileManager.default
-        let staging = parent.appendingPathComponent(".VolcaDesk-Export-\(UUID().uuidString).tmp", isDirectory: true)
+        let staging = parent.appendingPathComponent(".VolcaSample-Export-\(UUID().uuidString).tmp", isDirectory: true)
         try manager.createDirectory(at: staging, withIntermediateDirectories: false)
         defer { try? manager.removeItem(at: staging) }
         try await populate(staging)

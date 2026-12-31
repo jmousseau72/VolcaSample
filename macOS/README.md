@@ -1,19 +1,19 @@
-# VolcaDesk for macOS
+# VolcaSample for macOS
 
-Native SwiftUI application targeting macOS 14 and later (version 0.1.0). VolcaDesk reads, edits, creates, imports, previews, saves, exports and transfers sample libraries and patterns for the KORG Volca Sample 2 over USB MIDI. It uses CoreMIDI for communication, AVFoundation for local audio, and its own theme, with System, Light, Dark and Onyx appearances and support for Increase Contrast.
+Native SwiftUI application targeting macOS 14 and later (version 0.1.0). VolcaSample reads, edits, creates, imports, previews, saves, exports and transfers sample libraries and patterns for the KORG Volca Sample 2 over USB MIDI. It uses CoreMIDI for communication, AVFoundation for local audio, and its own theme, with System, Light, Dark and Onyx appearances and support for Increase Contrast.
 
 ## Run locally
 
-Install Xcode with the macOS SDK and XCTest. Open `Package.swift` in Xcode and select the VolcaDeskMac executable, or create a local application bundle from the repository root:
+Install Xcode with the macOS SDK and XCTest. Open `Package.swift` in Xcode and select the VolcaSample executable, or create a local application bundle from the repository root:
 
 ```sh
 ./macOS/build-app.sh
-open build/macOS/VolcaDesk.app
+open build/macOS/VolcaSample.app
 ```
 
 The script uses the release configuration and signs the application bundle ad hoc for local use. If the standalone Command Line Tools are selected and XCTest is unavailable, select the installed Xcode toolchain for the command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. See [build instructions](../docs/BUILD.md#build-the-native-macos-app).
 
-Run the tests with `swift test --package-path macOS`. All 87 tests passed for this milestone. They cover identification, stale echoes, fragmented SysEx, MIDI 1.0 Universal MIDI Packet framing, endpoint pairing, KORG 7-bit packing, catalog and PCM reads, sample conversion and editing, library archives, blank pattern initialization, part and step editing, preview effects, WAV mixes and stems, MIDI export/import and verified device writes. The automated suite uses generated fixtures and simulated transfers, so it can run without a connected Volca. See [native macOS validation](../docs/TESTING.md#native-macos-validation) for physical device checks.
+Run the tests with `swift test --package-path macOS`. All 88 tests passed for this milestone. They cover identification, stale echoes, fragmented SysEx, MIDI 1.0 Universal MIDI Packet framing, endpoint pairing, KORG 7-bit packing, catalog and PCM reads, sample conversion and editing, library archives, blank pattern initialization, part and step editing, preview effects, WAV mixes and stems, MIDI export/import and verified device writes. The automated suite uses generated fixtures and simulated transfers, so it can run without a connected Volca. See [native macOS validation](../docs/TESTING.md#native-macos-validation) for physical device checks.
 
 ## Quick start
 
@@ -45,7 +45,7 @@ The Volca has 200 addressable sample slots and 16 stored patterns, each with ten
 ## Hardware check
 
 1. Turn on the Volca Sample 2 and plug in its USB cable.
-2. Open VolcaDesk. The app enumerates MIDI input and output ports and attempts the KORG identification exchange automatically when a single matching pair appears.
+2. Open VolcaSample. The app enumerates MIDI input and output ports and attempts the KORG identification exchange automatically when a single matching pair appears.
 3. Choose **Device** to inspect the MIDI channel and connection diagnostics.
 4. Choose **Receive** or press Command+D. The catalog reads all 200 sample headers and 16 patterns first. Browse sample names and slot numbers, duration, level, speed and size, or inspect the 10-part pattern grid.
 5. Audio downloads follow the catalog. Select a sample with audio received to see its traditional filled, signed PCM waveform. Malformed or incomplete replies are retried up to three attempts, with a fresh identification exchange after a timeout. Unavailable audio is labelled in the sample list. Use **Retry Missing Audio** from the Device menu to try those samples again. A cancelled or failed audio pass keeps the catalog and already received audio in memory.
@@ -89,8 +89,8 @@ The effects tests verify pitch-rate changes in both directions, four-point motio
 - A song stores pattern slots, not copies. Editing a pattern changes every section that uses it.
 - The colored dot is where the song is: it follows playback, and edits go there. While the song plays, a ring runs around it once for each pass of the pattern. Beside Play, the small buttons stop, go to the previous section, and go to the next section. Pause keeps the exact place. Stop keeps the section, and pressing it again goes back to the first one.
 - A new song starts with a random name. Click the name to type your own, or the dice for another random one.
-- **File → Save Song** (Option+Command+S) writes a separate `.vdsong` file, because the KORG library format has no place for songs. Keep it with the library it was made from. The app says when the patterns in the open library have other names.
-- The Volca has no song mode that VolcaDesk can write to, so songs are never sent to it.
+- **File → Save Song** (Option+Command+S) writes a separate `.volcasong` file, because the KORG library format has no place for songs. Keep it with the library it was made from. The app says when the patterns in the open library have other names.
+- The Volca has no song mode that VolcaSample can write to, so songs are never sent to it.
 
 **File → Export Song** has four commands:
 
@@ -106,7 +106,7 @@ The effects tests verify pitch-rate changes in both directions, four-point motio
 - In **Samples**, select an occupied slot and use **File → Export Sample** or **Export WAV** in its context menu. Choose **Preview (level and speed)** for 48 kHz, 16-bit mono PCM with the current sample's level and playback speed applied. Choose **Source PCM** to export the edited source audio at its native 31,250 Hz, 16-bit mono format with every PCM byte preserved.
 - In **Patterns**, select a pattern and choose **File → Export Pattern → Mix WAV…** or use the context menu of its pad. The export renders one full pass of the active steps at the selected preview tempo, followed by the reverb decay tail when audible. The 48 kHz, 16-bit stereo mix uses the same mixer, part parameters, motion and effects as local playback, including the current reverb mix.
 - Choose **File → Export Pattern → Part Stems…** to create a folder of ten numbered, time-aligned 48 kHz, 32-bit float stereo WAV files for the selected pattern. Each stem contains its part's sample playback, panning, envelopes, filtering, motion and individual reverb contribution at the current preview tempo and mix. Muted, unused and empty-slot parts render as silence. Every stem starts at the first frame and has the same length, with three seconds of tail space when reverb is used. Import the ten files at the same timeline position in a DAW. Their combined signal reproduces the preview mix before final output clipping and monitoring volume.
-- Choose **Batch WAV Export…** in the File menu to export a complete library. Select a destination folder and the sample format (preview or source PCM). VolcaDesk creates a new named folder containing **Samples** and **Patterns** subfolders, with numbered WAV files for every occupied sample slot and all 16 pattern slots. A fully skipped pattern exports as one silent 16-step cycle. Every pattern uses the chosen preview tempo and reverb mix.
+- Choose **Batch WAV Export…** in the File menu to export a complete library. Select a destination folder and the sample format (preview or source PCM). VolcaSample creates a new named folder containing **Samples** and **Patterns** subfolders, with numbered WAV files for every occupied sample slot and all 16 pattern slots. A fully skipped pattern exports as one silent 16-step cycle. Every pattern uses the chosen preview tempo and reverb mix.
 - Enable **Include 160 pattern stems** in the batch dialog to also create a **Stems** subfolder containing a separate ten-stem folder for each of the 16 patterns. Batch export reports the current file and overall progress, supports cancellation, and shows the completed folder in Finder. An incomplete library must finish downloading first. The finished folder is published only after every WAV succeeds, and repeated exports use numbered folder names to preserve previous exports.
 - WAV exports use the current working library, including staged changes. The preview volume is a monitoring control. Exported audio uses the mixer level before that volume control. Export renders in a separate mixer in the background, with cancellation and atomic file replacement.
 
@@ -120,7 +120,7 @@ The effects tests verify pitch-rate changes in both directions, four-point motio
 ## Import MIDI patterns
 
 1. Read or open a Volca library and select the destination in **Patterns**. Choose **Import MIDI…** (in the File menu and the context menu of a pattern pad), then select a Standard MIDI File exported from a DAW. Format 0 and 1 files with quarter-note tick division are supported, including running status. Embedded MIDI and SysEx messages are parsed or skipped locally and never transmitted.
-2. Choose **Sampler tracks** to group notes by MIDI track and channel, including melodic note pitches. Choose **Drum notes** to map each track/channel/note combination to a separate Volca sound. Assign up to ten lanes to the ten parts, select occupied sample slots, and set the sampler root note (60 by default). The importer recognizes part and slot names produced by VolcaDesk's MIDI export.
+2. Choose **Sampler tracks** to group notes by MIDI track and channel, including melodic note pitches. Choose **Drum notes** to map each track/channel/note combination to a separate Volca sound. Assign up to ten lanes to the ten parts, select occupied sample slots, and set the sampler root note (60 by default). The importer recognizes part and slot names produced by VolcaSample's MIDI export.
 3. Choose **Preserve timing** for sub-step trigger delay, or **Quantize to 1/16** for straight sixteenths. Select the first 16-step section, starting destination slot, and number of consecutive sections to import. A long sequence can be imported in successive selections. The preview shows the first selected section and reports any collisions, omitted notes, timing adjustments or pitches beyond ±24 semitones. Conflicting triggers in a single part/step keep the highest-velocity note.
 4. The conversion replaces the selected pattern names, active steps, hits and recorded motion. Velocity, CC 10 pan, trigger delay and sampler pitch are encoded in the Volca's per-step motion data. Imported sections use the first destination's base part sound settings and the chosen sample assignments to keep their sound consistent. The importer uses the first MIDI tempo for local preview if requested. The hardware pattern contains no tempo map, note gates, pitch bend or arbitrary DAW automation.
 5. Choose **Stage pattern** or **Stage patterns**, audition and edit them, and save the working library if desired. Each destination has its own undo history. With a connected Volca, **Send** preflights and verifies each changed pattern byte for byte. If a local archive is open, use **Compare** first to establish the device baseline. Sample assignments refer to existing device sample slots, so transfer any staged samples separately.
@@ -159,14 +159,14 @@ On the tested Volca Sample 2 and macOS 27.3, long sample replies sometimes conta
 
 The receiver now defers an early end marker only after matching the complete expected KORG data-reply prefix, including channel, command and slot. It continues collecting the original payload until the expected length and final terminator arrive. A new start marker resets the accumulator, and standard short status replies retain their normal framing. Genuine incomplete replies still time out and are retried.
 
-Hardware validation: before the fix, a paced pass received only 50 of 150 sample audio files. After the fix, two independent VolcaDesk reads each received **150/150 samples, 6,155,836 PCM bytes**, plus 200 headers and 16 patterns, in approximately 41 seconds. They recovered 320 and 330 premature end markers respectively. Both complete PCM SHA-256 fingerprints matched each other and two independently received official KORG libraries exactly. The Device screen records the recovered marker count, audio byte count and complete-library fingerprint.
+Hardware validation: before the fix, a paced pass received only 50 of 150 sample audio files. After the fix, two independent VolcaSample reads each received **150/150 samples, 6,155,836 PCM bytes**, plus 200 headers and 16 patterns, in approximately 41 seconds. They recovered 320 and 330 premature end markers respectively. Both complete PCM SHA-256 fingerprints matched each other and two independently received official KORG libraries exactly. The Device screen records the recovered marker count, audio byte count and complete-library fingerprint.
 
 The fingerprint hashes occupied sample slots in ascending order using their two-byte little-endian slot number, four-byte little-endian PCM length and original PCM bytes. Incomplete libraries do not produce a complete-library fingerprint.
 
 ## Design system
 
-`Sources/VolcaDeskMac/Theme.swift` holds every colour, type role, spacing step and line width. The finished [redesign spec](../docs/archive/ui-redesign/README.md) is archived. Views use these tokens and never raw values. The colours follow the Light and Dark appearances, and macOS Increase Contrast strengthens the quieter ones. The Appearance menu and Settings offer System, Light, Dark and Onyx (near-black), plus the dot color used for hits, the selected duration line and the trim handles.
+`Sources/VolcaSampleApp/Theme.swift` holds every colour, type role, spacing step and line width. The finished [redesign spec](../docs/archive/ui-redesign/README.md) is archived. Views use these tokens and never raw values. The colours follow the Light and Dark appearances, and macOS Increase Contrast strengthens the quieter ones. The Appearance menu and Settings offer System, Light, Dark and Onyx (near-black), plus the dot color used for hits, the selected duration line and the trim handles.
 
-Archivo, Inter and JetBrains Mono are bundled from `Sources/VolcaDeskMac/Resources/Fonts` with their SIL Open Font License files. If a font cannot be loaded, the matching system face is used.
+Archivo, Inter and JetBrains Mono are bundled from `Sources/VolcaSampleApp/Resources/Fonts` with their SIL Open Font License files. If a font cannot be loaded, the matching system face is used.
 
-The platform-independent endpoint and SysEx parsing types live in `VolcaCore`. The CoreMIDI client and SwiftUI presentation live in `VolcaDeskMac`.
+The platform-independent endpoint and SysEx parsing types live in `VolcaCore`. The CoreMIDI client and SwiftUI presentation live in `VolcaSample`.

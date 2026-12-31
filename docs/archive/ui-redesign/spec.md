@@ -1,4 +1,4 @@
-# VolcaDesk UI redesign spec ("Dots")
+# VolcaSample UI redesign spec ("Dots")
 
 Design reference: https://claude.ai/code/artifact/9ca13430-2335-4450-8b9c-c736bbd36c4d
 Reference images are in [boards](boards), and the icon board is in [docs/design](../../design/README.md): `patterns-dark.png`, `patterns-light.png`, `samples-dark.png`, `samples-light.png`, `device-dark.png`, `device-light.png`, `edit-sheet-dark.png`, `edit-sheet-light.png`, `icons.png`. They are exported at 2×: halve any pixel measurement taken from them to get points. All sizes in this spec are in points.
