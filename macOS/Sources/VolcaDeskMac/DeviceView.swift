@@ -44,17 +44,15 @@ struct DeviceView: View {
             header("Activity") { EmptyView() }
                 .padding(.top, Theme.Space.x36)
             LaneRule()
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(connection.activity.reversed()) { entry in
-                        row {
-                            Text(entry.date, format: .dateTime.hour().minute().second())
-                                .themeText(Theme.Text.readout)
-                        } value: {
-                            Text(entry.message).textSelection(.enabled).help(entry.message)
-                        }
-                        .overlay(alignment: .bottom) { LaneRule() }
+            LaneScroll {
+                ForEach(connection.activity.reversed()) { entry in
+                    row {
+                        Text(entry.date, format: .dateTime.hour().minute().second())
+                            .themeText(Theme.Text.readout)
+                    } value: {
+                        Text(entry.message).textSelection(.enabled).help(entry.message)
                     }
+                    .overlay(alignment: .bottom) { LaneRule() }
                 }
             }
         }

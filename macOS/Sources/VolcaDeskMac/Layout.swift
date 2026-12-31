@@ -27,6 +27,23 @@ struct TwoColumnScreen<Left: View, Right: View>: View {
     }
 }
 
+/// A scrolling list whose scrollbar sits in the window's side margin, clear of
+/// the values at the right edge. The rows keep the width of the column.
+struct LaneScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { column in
+            ScrollView {
+                LazyVStack(spacing: 0) { content }
+                    .frame(width: column.size.width)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(width: column.size.width + Theme.Layout.scrollGutter)
+        }
+    }
+}
+
 /// Caption, title and meta line at the top of the left column.
 struct ColumnHeader: View {
     let caption: String

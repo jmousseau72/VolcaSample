@@ -141,16 +141,14 @@ struct SampleLibraryView: View {
             .frame(height: Theme.Layout.headerRow)
             LaneRule()
             ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(samples) { sample in
-                            SampleLane(sample: sample, longest: longest, state: state(sample), isSelected: sample.id == selection, isPlaying: isPlaying(sample)) {
-                                selection = sample.id
-                                focus = .lanes
-                            } play: { if sample.hasAudio { audition(sample) } }
-                                .contextMenu { laneMenu(sample) }
-                                .id(sample.id)
-                        }
+                LaneScroll {
+                    ForEach(samples) { sample in
+                        SampleLane(sample: sample, longest: longest, state: state(sample), isSelected: sample.id == selection, isPlaying: isPlaying(sample)) {
+                            selection = sample.id
+                            focus = .lanes
+                        } play: { if sample.hasAudio { audition(sample) } }
+                            .contextMenu { laneMenu(sample) }
+                            .id(sample.id)
                     }
                 }
                 .focusable()

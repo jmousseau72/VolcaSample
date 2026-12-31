@@ -3,7 +3,7 @@ import CoreText
 import SwiftUI
 
 /// The only source of colour, type, spacing and shape in the interface.
-/// Values come from docs/ui-redesign-spec.md, section 2.
+/// This is the only place they are defined. docs/archive/ui-redesign has the original spec.
 enum Theme {
     // MARK: Colour
 
@@ -75,6 +75,8 @@ enum Theme {
         /// The system title bar, which the content extends under.
         static let titleBar: CGFloat = 52
         static let side: CGFloat = 40
+        /// The part of the side margin that holds a list's scrollbar.
+        static let scrollGutter: CGFloat = 24
         /// Centres the top row on the system traffic lights.
         static let topRowInset: CGFloat = 12
         static let topRow: CGFloat = 28
