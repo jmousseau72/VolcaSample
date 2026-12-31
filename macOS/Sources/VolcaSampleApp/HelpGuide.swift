@@ -107,7 +107,7 @@ struct HelpTopic: Identifiable {
             ]),
             Group("Play and create", [
                 Entry("Tempo", "Click the BPM to type a tempo from 40 to 240. The Volca does not store it with a pattern."),
-                Entry("Loop", "Repeats the pattern until you stop it."),
+                Entry("Loop", "Repeats the pattern until you stop it. Select another pattern while it plays and that one starts from its first step. With Loop off, selecting another pattern stops playback."),
                 Entry("New Pattern…", "In the File menu. Starts an empty pattern in the slot you choose, with a name, a length and ten samples."),
                 Entry("Copy and paste", "⌘C copies the selected pattern. Select another pad and press ⌘V to replace that pattern with the copy: its name, steps, hits, samples, sound settings and recorded motion. Both are also in the Edit menu and when you right-click a pad. In a text field they copy and paste text as usual."),
                 Entry("Undo", "⌘Z and ⇧⌘Z step through the changes to the selected pattern. Each pattern has its own history."),

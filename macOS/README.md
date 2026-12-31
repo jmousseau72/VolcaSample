@@ -70,7 +70,7 @@ Hardware and file validation: the complete 151-sample library was saved via the 
 ## Local audio previews
 
 - In **Samples**, selecting a sample with downloaded audio auditions it automatically. Turn off **View → Audition on Select** to browse quietly. A speaker shows beside the name of the sample that is playing. Use the play button or double-click an occupied sample to hear it again. The waveform playhead and time readout follow playback.
-- In **Patterns**, select a pattern and press **Play** or choose **Play Pattern** in the context menu of its pad. Click the tempo to set it from 40 to 240 BPM (120 BPM by default) and enable or disable looping. A line in the pattern grid marks the running step.
+- In **Patterns**, select a pattern and press **Play** or choose **Play Pattern** in the context menu of its pad. Click the tempo to set it from 40 to 240 BPM (120 BPM by default) and enable or disable looping. With looping on, selecting another pattern during playback starts that pattern from its first step. A line in the pattern grid marks the running step.
 - Both views share play, pause, resume and stop. Volume and reverb are in **Playback → Preview Levels…**. The part editor has the same reverb amount, dimmed while Reverb is off. Press Space to toggle playback and Command+Period to stop.
 - The audio output stays open for 30 seconds after a preview ends or pauses, so the next one starts without a delay. Stopping playback releases it at once.
 

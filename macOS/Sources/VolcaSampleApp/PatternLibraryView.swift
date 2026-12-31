@@ -41,7 +41,7 @@ struct PatternLibraryView: View {
         .onChange(of: selection) { _, _ in
             if connection.patternNameDraft?.patternID != selection { connection.commitPatternName() }
             editedPart = nil
-            if let target = player.playhead.target, target != selected.map({ .pattern($0.id) }) { player.stop() }
+            followSelection()
         }
         .onChange(of: selected) { _, pattern in if let pattern { player.updatePattern(pattern, samples: library.samples) } }
         .onChange(of: workspace.request, initial: true) { _, request in
@@ -138,6 +138,15 @@ struct PatternLibraryView: View {
 
     private var isPlaying: Bool {
         selected.map { player.playhead.target == .pattern($0.id) && player.playhead.state == .playing } ?? false
+    }
+
+    /// With Loop on, playback moves to the newly selected pattern and starts at its first step.
+    /// Anything else that was playing or paused stops.
+    private func followSelection() {
+        guard let target = player.playhead.target, target != selected.map({ .pattern($0.id) }) else { return }
+        if case .pattern = target, player.playhead.state == .playing, player.loopPattern, let selected, selected.activeSteps != 0 {
+            player.playPattern(selected, samples: library.samples)
+        } else { player.stop() }
     }
 
     private var isAuditioning: Bool {
