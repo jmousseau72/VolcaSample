@@ -139,6 +139,19 @@ public struct PatternEdit: Equatable, Sendable {
         }
     }
 
+    /// Replace everything the user can see or hear with another pattern: its name, steps,
+    /// hits, samples, sound settings and recorded motion. The slot's reserved bytes stay.
+    public mutating func paste(_ source: VolcaPattern) {
+        raw.replaceSubrange(16..<48, with: source.raw[16..<48])
+        raw.replaceSubrange(8..<10, with: source.raw[8..<10])
+        for part in 0..<10 {
+            let offset = 128 + part * 768
+            raw.replaceSubrange((offset + 2)..<(offset + 4), with: source.raw[(offset + 2)..<(offset + 4)])
+            try! copySoundSettings(from: source, part: part)
+            raw.replaceSubrange((offset + 48)..<(offset + 768), with: source.raw[(offset + 48)..<(offset + 768)])
+        }
+    }
+
     public func pattern() throws -> VolcaPattern { try VolcaPattern(id: id, raw: raw) }
 
     public mutating func rename(_ name: String) throws {

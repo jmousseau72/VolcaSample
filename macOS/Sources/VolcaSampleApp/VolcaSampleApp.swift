@@ -143,6 +143,17 @@ struct VolcaSampleApp: App {
                     .keyboardShortcut("z", modifiers: [.command, .shift])
                     .disabled(pattern.map { !connection.canRedoPattern($0.id) } ?? false)
             }
+            CommandGroup(replacing: .pasteboard) {
+                Button("Cut") { WorkspaceState.send("cut:") }
+                    .keyboardShortcut("x", modifiers: .command)
+                Button(pattern == nil ? "Copy" : "Copy Pattern") { workspace.copy(connection: connection) }
+                    .keyboardShortcut("c", modifiers: .command)
+                Button(pattern == nil ? "Paste" : "Paste Pattern") { workspace.paste() }
+                    .keyboardShortcut("v", modifiers: .command)
+                Button("Delete") { WorkspaceState.send("delete:") }
+                Button("Select All") { WorkspaceState.send("selectAll:") }
+                    .keyboardShortcut("a", modifiers: .command)
+            }
             CommandGroup(before: .toolbar) {
                 Toggle("Audition on Select", isOn: $auditionOnSelection)
                 Toggle("Show Empty Slots", isOn: $showEmptySlots)

@@ -50,6 +50,7 @@ struct PatternLibraryView: View {
             switch request {
             case .newPattern: beginNewPattern()
             case .importMIDI: if let selected { beginMIDIImport(selected) }
+            case .pastePattern: if let selected { paste(into: selected) }
             }
         }
         .sheet(item: $newPattern) { item in
@@ -165,6 +166,10 @@ struct PatternLibraryView: View {
         Button("Play Pattern") { workspace.patternID = pattern.id; player.playPattern(pattern, samples: library.samples) }.disabled(pattern.activeSteps == 0)
         Button("New Pattern Here…") { beginNewPattern(in: pattern) }.disabled(!canEdit || readingMIDI)
         Button("Import MIDI…") { beginMIDIImport(pattern) }.disabled(!canEdit || readingMIDI)
+        Divider()
+        Button("Copy Pattern") { workspace.copiedPattern = connection.current(pattern) }
+        Button("Paste Pattern") { paste(into: pattern) }.disabled(!canEdit || workspace.copiedPattern == nil)
+        Divider()
         Button("Rename Pattern") { rename(pattern) }.disabled(!canEdit)
         Button("Clear All") { edit(pattern) { $0.reset() } }.disabled(!canEdit || !changes(pattern) { $0.reset() })
         if connection.pendingPatterns.contains(pattern.id) {
@@ -193,6 +198,12 @@ struct PatternLibraryView: View {
         let pattern = connection.current(pattern)
         workspace.patternID = pattern.id
         connection.patternNameDraft = .init(patternID: pattern.id, name: pattern.name)
+    }
+
+    private func paste(into pattern: VolcaPattern) {
+        guard canEdit, let copied = workspace.copiedPattern else { NSSound.beep(); return }
+        workspace.patternID = pattern.id
+        edit(pattern) { $0.paste(copied) }
     }
 
     private func beginNewPattern(in explicitDestination: VolcaPattern? = nil) {

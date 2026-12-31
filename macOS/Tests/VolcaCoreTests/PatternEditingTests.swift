@@ -228,6 +228,42 @@ final class PatternEditingTests: XCTestCase {
         XCTAssertEqual(pattern.level(part: 3, step: 5), 127)
     }
 
+    func testPastingReplacesThePatternButKeepsReservedBytes() throws {
+        let blank = try VolcaLibrary.empty().patterns
+        var edit = PatternEdit(blank[2])
+        try edit.rename("Source")
+        try edit.setActiveStep(15, enabled: false)
+        for part in 0..<10 {
+            try edit.setSample(part: part, slot: 100 + part)
+            try edit.setHit(part: part, step: part, enabled: true)
+            try edit.setParameter(.pan, part: part, value: part - 20)
+            try edit.setFlag(.reverb, part: part, enabled: true)
+            try edit.setStepMotion(.level, part: part, step: part, value: 40 + part)
+        }
+        let source = try edit.pattern()
+        var raw = blank[9].raw
+        let reserved = [50, 128 + 1, 128 + 4, 128 + 22, 128 + 47]
+        for index in reserved { raw[index] = 0x5a }
+        raw[128 + 9] |= 0xe0
+        var target = PatternEdit(try VolcaPattern(id: 9, raw: raw))
+        target.paste(source)
+        let pasted = try target.pattern()
+        XCTAssertEqual(pasted.id, 9)
+        XCTAssertEqual(pasted.name, "Source")
+        XCTAssertEqual(pasted.activeSteps, source.activeSteps)
+        XCTAssertEqual(pasted.tracks, source.tracks)
+        for part in 0..<10 {
+            XCTAssertEqual(target.parameter(.pan, part: part), part - 20)
+            XCTAssertTrue(target.flag(.reverb, part: part))
+            XCTAssertEqual(pasted.level(part: part, step: part), 40 + part)
+        }
+        for index in reserved { XCTAssertEqual(pasted.raw[index], 0x5a) }
+        XCTAssertEqual(pasted.raw[128 + 9] & 0xe0, 0xe0)
+        // Nothing else differs from the source.
+        let changed = pasted.raw.indices.filter { pasted.raw[$0] != source.raw[$0] }
+        XCTAssertTrue(Set(changed).isSubset(of: Set(reserved + [128 + 9])))
+    }
+
     func testClearingARowOrAllResetsEditsButKeepsSamples() throws {
         let blank = try VolcaLibrary.empty().patterns[0]
         var edit = PatternEdit(blank)
