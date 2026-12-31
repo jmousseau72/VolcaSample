@@ -7,6 +7,14 @@ enum LibrarySection: String, CaseIterable, Identifiable {
     case patterns = "Patterns"
     case device = "Device"
     var id: Self { self }
+
+    var symbol: String {
+        switch self {
+        case .samples: "waveform"
+        case .patterns: "circle.grid.3x3.fill"
+        case .device: "pianokeys"
+        }
+    }
 }
 
 /// What the window is showing. Shared so the menus can act on the current selection.

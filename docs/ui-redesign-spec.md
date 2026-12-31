@@ -69,7 +69,7 @@ Units always follow a space: `0.231 s`, `14 KB`, `120 BPM`. Same decimals for th
 
 ## 3. Window shell (all screens)
 
-- **No sidebar.** Replace it with one top row, 28 pt high, inside the window's title-bar area: `Samples`, `Patterns`, `Device` as text buttons, 24 pt apart. Current section: `ink`, weight 600. Others: `muted`, weight 400. No underline, no background.
+- **No sidebar.** Replace it with one top row, 28 pt high, inside the window's title-bar area: `Samples`, `Patterns`, `Device` as text buttons, 24 pt apart. Each has a 13 pt icon before its name in the same color: a waveform, a grid of dots and piano keys. Current section: `ink`, weight 600. Others: `muted`, weight 400. No underline, no background.
 - **Right side of the same row** (12 pt text): a hollow 7 pt ring plus "Volca Sample 2 not connected" in `soft`; when connected, a filled ring and "Volca Sample 2 connected" in `ink`. Then `Receive` and `Send` text buttons: `faint` and disabled while disconnected, `ink` when connected.
 - This row is the only place connection state appears. Remove the sidebar device card, the bottom status bar and the unlabelled toolbar glyphs.
 - 36 pt below the row, every main screen is two columns: a **left column** 220 pt wide and a **right column** filling the rest, 48 pt apart.

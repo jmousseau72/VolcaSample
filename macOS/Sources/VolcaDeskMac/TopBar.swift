@@ -12,9 +12,17 @@ struct TopBar: View {
         HStack(spacing: Theme.Space.x24) {
             ForEach(LibrarySection.allCases) { item in
                 let isCurrent = workspace.section == item
-                Button(item.rawValue) { workspace.section = item }
+                Button { workspace.section = item } label: {
+                    HStack(spacing: Theme.Space.x8) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: Theme.Layout.sectionIcon, weight: isCurrent ? .semibold : .regular))
+                            .accessibilityHidden(true)
+                        Text(item.rawValue)
+                    }
+                }
                     .buttonStyle(TextButtonStyle(color: isCurrent ? Theme.ink : Theme.muted,
                                                  role: isCurrent ? Theme.Text.bodyStrong : Theme.Text.body))
+                    .accessibilityLabel(item.rawValue)
                     .accessibilityAddTraits(isCurrent ? .isSelected : [])
             }
             Spacer(minLength: Theme.Space.x24)

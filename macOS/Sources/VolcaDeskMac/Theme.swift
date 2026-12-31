@@ -85,6 +85,10 @@ enum Theme {
         static let headerRow: CGFloat = 28
         static let playButton: CGFloat = 44
         static let playGlyph: CGFloat = 16
+        /// The icon beside a section name in the top row.
+        static let sectionIcon: CGFloat = 13
+        /// The speaker beside the sample that is playing.
+        static let speakerIcon: CGFloat = 11
         static let pill: CGFloat = 28
         static let primaryPill: CGFloat = 32
         static let deviceLane: CGFloat = 48

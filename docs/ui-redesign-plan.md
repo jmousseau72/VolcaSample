@@ -279,3 +279,4 @@ There are no animations, so Reduce Motion changes nothing. Increase Contrast was
 
 - **Onyx:** a near-black appearance beside System, Light and Dark. Tokens now read the theme from the view environment, so a change repaints open windows and sheets.
 - **Dot color:** Amber (default), Coral, Pink, Violet, Blue or Green, in Settings and the Appearance menu.
+- **Icons:** a waveform, a dot grid and piano keys beside Samples, Patterns and Device. A speaker shows beside a sample's name while it plays.

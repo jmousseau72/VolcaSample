@@ -140,7 +140,7 @@ struct SampleLibraryView: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(samples) { sample in
-                            SampleLane(sample: sample, longest: longest, state: state(sample), isSelected: sample.id == selection) {
+                            SampleLane(sample: sample, longest: longest, state: state(sample), isSelected: sample.id == selection, isPlaying: isPlaying(sample)) {
                                 selection = sample.id
                                 focus = .lanes
                             } play: { if sample.hasAudio { player.playSample(sample) } }
@@ -284,6 +284,9 @@ struct SampleLibraryView: View {
         selection = visible.first?.id
     }
 
+    private func isPlaying(_ sample: VolcaSample) -> Bool {
+        player.playhead.state == .playing && player.playhead.target == .sample(sample.id)
+    }
     private var selectedTarget: PreviewTarget? { selected.map { .sample($0.id) } }
     private var currentPreview: PreviewPlayhead? {
         guard let selectedTarget, player.playhead.target == selectedTarget else { return nil }
@@ -298,6 +301,7 @@ private struct SampleLane: View {
     let longest: Double
     let state: String?
     let isSelected: Bool
+    let isPlaying: Bool
     let select: () -> Void
     let play: () -> Void
     @State private var isHovered = false
@@ -315,6 +319,13 @@ private struct SampleLane: View {
                     Text(sample.isEmpty ? "Empty" : sample.name)
                         .themeText(isSelected ? Theme.Text.bodyStrong : Theme.Text.body)
                         .lineLimit(1).help(sample.name)
+                    if isPlaying {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .font(.system(size: Theme.Layout.speakerIcon))
+                            .fixedSize()
+                            .padding(.leading, Theme.Space.x8)
+                            .accessibilityHidden(true)
+                    }
                     Spacer(minLength: Theme.Space.x8)
                 }
                 .frame(width: Theme.Layout.sampleName)
@@ -352,7 +363,7 @@ private struct SampleLane: View {
 
     private var accessibilityValue: String {
         if sample.isEmpty { return state ?? "" }
-        return [String(format: "%.3f seconds", sample.duration), sample.hasAudio ? nil : "No audio",
+        return [isPlaying ? "Playing" : nil, String(format: "%.3f seconds", sample.duration), sample.hasAudio ? nil : "No audio",
                 showsLevel ? String(format: "level %.0f percent", sample.levelPercent) : nil,
                 showsSpeed ? String(format: "speed %.2f", sample.speedRatio) : nil, state]
             .compactMap { $0 }.joined(separator: ", ")
