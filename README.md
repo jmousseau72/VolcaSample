@@ -1,6 +1,49 @@
-# VolcaDesk
+# VolcaDeskMac
 
-A Windows sample librarian and pattern editor for the **KORG volca sample 2**. Listen to a whole beat on your PC, swap the kick without losing the rhythm, and see exactly what will change before you send anything back.
+A native macOS sample librarian and pattern editor for the **KORG Volca Sample 2**, based on the open-source [VolcaDesk](https://github.com/SimonArrowhead/VolcaDesk) project. The Mac application uses SwiftUI, CoreMIDI, AVFoundation and the [Facette Design System](https://github.com/jmousseau72/Facette-Design-System).
+
+## macOS 0.1.0 development build
+
+The Mac application targets macOS 14 and later, with System, Light and Dark appearance settings and support for Increase Contrast.
+
+- Connect over USB MIDI and read all 200 sample slot headers, recorded sample audio and 16 stored patterns. Inspect signed PCM waveforms and connection diagnostics.
+- Audition samples and patterns locally with tempo, pitch and amplitude envelopes, hi-cut filtering, stereo reverb and motion playback.
+- Import WAV, AIFF, FLAC, MP3 and M4A/AAC audio through the native converter to 31,250 Hz, mono, 16-bit PCM. Trim, rename, normalize, reverse and adjust samples before sending them.
+- Create a new pattern from scratch, assign samples to ten parts, edit up to 16 steps and part parameters, and undo or redo individual pattern edits.
+- Import DAW MIDI format 0 or 1 files with sampler-track or drum-note mapping, quantization or sub-step timing, and conversion across multiple 16-step patterns.
+- Save and reopen complete `.vlcspllib` libraries locally. Compare a saved library with the hardware, stage changes and send samples or patterns with full readback verification.
+- Export samples, complete pattern WAV mixes, ten time-aligned WAV stems per pattern, and editable MIDI patterns and parts. Batch exports cover the entire library.
+
+### Build and run on Mac
+
+Install Xcode, then clone this repository and run from its root:
+
+```sh
+git clone https://github.com/jmousseau72/VolcaDeskMac.git
+cd VolcaDeskMac
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+swift test --package-path macOS
+./macOS/build-app.sh
+open build/macOS/VolcaDesk.app
+```
+
+The build script creates a locally ad-hoc-signed application bundle. See [macOS user and developer guide](macOS/README.md) and [build instructions](docs/BUILD.md#build-the-native-macos-app) for Xcode toolchain selection and details.
+
+### Get started
+
+1. Connect a Volca Sample 2 by USB and open VolcaDesk. Select **Connection** to confirm the device and MIDI channel.
+2. Select **Read from Volca** (Command+D) to retrieve the library. After the audio download completes, use **File → Save Library As…** (Shift+Command+S) to keep a backup. You can also open an existing `.vlcspllib` file without hardware to work locally.
+3. In **Samples**, import, edit and audition audio. In **Patterns**, select **New Pattern…** to start a blank sequence, or **Import MIDI…** to convert a DAW file. Edit the step grid and sample parameters, then play the preview.
+4. If the working library was opened from disk, select **Compare with Volca** before sending. Review the listed slots in **Send to Volca** or **Send Patterns** and confirm. Each changed item is read back and compared with the intended data.
+5. Use the sample and pattern export menus to render your work into WAV or MIDI files for a DAW.
+
+### Validation
+
+The Mac test suite passes 67 automated tests. Physical Volca Sample 2 checks verified complete reads of 150 and 151 occupied samples, conversion and sample uploads, library round trips, and exact pattern upload/readback for edited, MIDI-imported and newly created sequences. Temporary diagnostic writes were restored and independently checked against their original device data. See [testing and hardware results](docs/TESTING.md#native-macos-validation).
+
+## Original Windows and Web editions
+
+The upstream Windows sample librarian and web beta are retained in this repository. The following download links, screenshots, version history and Windows instructions refer to those editions.
 
 **[Launch Web beta](https://simonarrowhead.github.io/VolcaDesk/?lang=en)** · **[Download the Windows x64 installer](https://github.com/SimonArrowhead/VolcaDesk/releases/download/v0.2.75/VolcaDesk-0.2.75-beta-win-x64-Setup.exe)** · **[Download the portable ZIP](https://github.com/SimonArrowhead/VolcaDesk/releases/download/v0.2.75/VolcaDesk-0.2.75-beta-win-x64-Portable.zip)** · [Release notes and checksums](https://github.com/SimonArrowhead/VolcaDesk/releases/tag/v0.2.75) · [Instrukcja po polsku](docs/INSTRUKCJA-PL.md)
 
@@ -147,8 +190,8 @@ To compare a download or a rebuild, use the [SHA-256 list](https://github.com/Si
 
 ## What's in this repository
 
-This repository contains the app, MIDI helper, tests, example beat, icon and packaging scripts for the public releases. The private development history, working notes, recordings, local libraries and logs stayed on my machine. The downloadable packages are under [Releases](https://github.com/SimonArrowhead/VolcaDesk/releases). GitHub's automatic source archives contain the code.
+This repository contains the native [macOS app and Swift tests](macOS/), the upstream [Windows app](src/), MIDI helper and [tests](tests/), the [web app](web/), an example MIDI file, and packaging scripts. Recordings, local libraries, DAW exports, logs and built Mac application bundles are excluded from Git. The original Windows packages are under the [upstream releases](https://github.com/SimonArrowhead/VolcaDesk/releases).
 
-Found something weird? [Open an issue](https://github.com/SimonArrowhead/VolcaDesk/issues/new) with your version, what you clicked, what you expected and what happened. Please remove private paths and device identifiers from screenshots. You can also use **Report a bug** in the app. It opens a draft for you to review in your email client.
+For a macOS issue, [open an issue in VolcaDeskMac](https://github.com/jmousseau72/VolcaDeskMac/issues/new). For the original Windows or web editions, use the [upstream issue tracker](https://github.com/SimonArrowhead/VolcaDesk/issues/new). Include your version, what you clicked, what you expected and what happened. Remove private paths and device identifiers from screenshots. The Windows app also has **Report a bug**, which opens a draft in your email client.
 
 VolcaDesk is an independent project with no affiliation to KORG. The project code is available under the [MIT License](LICENSE). See [third-party components](docs/BUILD.md#third-party-components) for the libraries, runtime and build tools.

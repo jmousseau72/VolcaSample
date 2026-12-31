@@ -1,0 +1,402 @@
+import Foundation
+
+public enum PreviewTarget: Equatable, Sendable {
+    case sample(Int)
+    case pattern(Int)
+}
+
+public enum PreviewState: Equatable, Sendable {
+    case stopped, playing, paused
+}
+
+public struct PreviewPlayhead: Equatable, Sendable {
+    public let target: PreviewTarget?
+    public let state: PreviewState
+    public let elapsed: Double
+    public let duration: Double
+    public let step: Int?
+    public var fraction: Double { duration > 0 ? min(1, elapsed / duration) : 0 }
+
+    public static let idle = PreviewPlayhead(target: nil, state: .stopped, elapsed: 0, duration: 0, step: nil)
+}
+
+public enum PreviewError: LocalizedError, Equatable {
+    case missingSample(Int)
+    case noActiveSteps
+
+    public var errorDescription: String? {
+        switch self {
+        case .missingSample(let slot): String(format: "Sample %03d has not been downloaded yet.", slot)
+        case .noActiveSteps: "This pattern has no active steps."
+        }
+    }
+}
+
+/// A prepared preview of the user's stored sequence, with voice settings resolved at each hit.
+/// Empty slots are legitimate silence; an occupied, unavailable sample cannot be previewed.
+public struct PatternPreviewPlan: Sendable {
+    public let pattern: VolcaPattern
+    public let activeSteps: [Int]
+    fileprivate let hits: [[VoiceSettings?]]
+    fileprivate let effects: [[PreviewPartEffects]]
+
+    public init(pattern: VolcaPattern, samples: [VolcaSample]) throws {
+        self.pattern = pattern
+        activeSteps = (0..<16).filter(pattern.isStepActive)
+        guard !activeSteps.isEmpty else { throw PreviewError.noActiveSteps }
+        var steps: [[VoiceSettings?]] = []
+        var effectSteps: [[PreviewPartEffects]] = []
+        for step in activeSteps {
+            var parts: [VoiceSettings?] = []
+            var partEffects: [PreviewPartEffects] = []
+            for track in pattern.tracks {
+                partEffects.append(PreviewPartEffects(pattern: pattern, part: track.id, step: step))
+                guard track.enabled, track.hasHit(at: step) else {
+                    parts.append(nil)
+                    continue
+                }
+                guard let sample = samples.first(where: { $0.id == track.sampleIndex }) else {
+                    throw PreviewError.missingSample(track.sampleIndex)
+                }
+                if sample.isEmpty { parts.append(nil); continue }
+                guard sample.hasAudio else { throw PreviewError.missingSample(sample.id) }
+                parts.append(VoiceSettings(sample: sample, pattern: pattern, part: track.id, step: step))
+            }
+            steps.append(parts)
+            effectSteps.append(partEffects)
+        }
+        hits = steps
+        effects = effectSteps
+    }
+
+    private init(pattern: VolcaPattern, activeSteps: [Int], hits: [[VoiceSettings?]], effects: [[PreviewPartEffects]]) {
+        self.pattern = pattern
+        self.activeSteps = activeSteps
+        self.hits = hits
+        self.effects = effects
+    }
+
+    /// Preserve the complete sequence clock, resolved motion and original part
+    /// settings, while removing the other parts' triggers from this render.
+    func isolatingPart(_ part: Int) -> PatternPreviewPlan {
+        let isolatedHits = hits.map { step in
+            step.enumerated().map { index, settings in index == part ? settings : nil }
+        }
+        return PatternPreviewPlan(pattern: pattern, activeSteps: activeSteps, hits: isolatedHits, effects: effects)
+    }
+
+    var hasHits: Bool { hits.contains { $0.contains { $0 != nil } } }
+
+    var hasReverbHits: Bool {
+        zip(hits, effects).contains { step, settings in
+            zip(step, settings).contains { hit, effect in hit != nil && effect.reverb }
+        }
+    }
+}
+
+/// The sample-clock preview mixer. The application owns synchronization and the audio device.
+/// Timing and voice parameters follow the existing VolcaDesk desktop preview.
+public struct PreviewMixer {
+    public static let sampleRate = 48_000
+    static let stepUnits = sampleRate * 15
+
+    private var target: PreviewTarget?
+    private var sample: VolcaSample?
+    private var pattern: PatternPreviewPlan?
+    private var state: PreviewState = .stopped
+    private var samplePosition = 0.0
+    private var patternPosition = 0
+    private var lastOrdinal = -1
+    private var voices = [PreviewVoice](repeating: PreviewVoice(), count: 10)
+    private var reverb = PreviewReverb()
+    private var reverbWasFed = false
+    private var tailFrames = 0
+    private var wetMix = 0.35
+    private var bpm = 120
+    public var loopPattern = true
+    public var reverbMix: Double {
+        get { wetMix }
+        set { wetMix = newValue.isFinite ? max(0, min(1, newValue)) : 0 }
+    }
+    public var tempo: Int {
+        get { bpm }
+        set { bpm = max(40, min(240, newValue)) }
+    }
+
+    public init() {}
+
+    static func cycleFrameCount(activeSteps: Int, tempo: Int) -> Int {
+        let bpm = max(40, min(240, tempo))
+        return (activeSteps * stepUnits + bpm - 1) / bpm
+    }
+
+    public var playhead: PreviewPlayhead {
+        if let pattern {
+            let units = pattern.activeSteps.count * Self.stepUnits
+            let scale = Double(bpm * Self.sampleRate)
+            let ordinal = min(pattern.activeSteps.count - 1, patternPosition / Self.stepUnits)
+            return PreviewPlayhead(target: target, state: state,
+                                   elapsed: Double(patternPosition) / scale, duration: Double(units) / scale,
+                                   step: state == .stopped || tailFrames > 0 ? nil : pattern.activeSteps[ordinal])
+        }
+        if let sample {
+            return PreviewPlayhead(target: target, state: state,
+                                   elapsed: samplePosition / VolcaSample.sampleRate / sample.speedRatio,
+                                   duration: sample.duration, step: nil)
+        }
+        return .idle
+    }
+
+    public mutating func selectSample(_ sample: VolcaSample) throws {
+        guard sample.hasAudio else { throw PreviewError.missingSample(sample.id) }
+        stop()
+        target = .sample(sample.id)
+        self.sample = sample
+        pattern = nil
+    }
+
+    public mutating func selectPattern(_ plan: PatternPreviewPlan) {
+        stop()
+        target = .pattern(plan.pattern.id)
+        pattern = plan
+        sample = nil
+    }
+
+    /// Replace the playing sequence with an edited plan while retaining its musical
+    /// position. Changed assignments and newly muted parts silence their current voices.
+    public mutating func updatePattern(_ plan: PatternPreviewPlan) {
+        guard let previous = pattern, previous.pattern.id == plan.pattern.id else { return }
+        guard state != .stopped else { selectPattern(plan); return }
+        if tailFrames > 0 {
+            pattern = plan
+            patternPosition = plan.activeSteps.count * Self.stepUnits
+            return
+        }
+        let oldOrdinal = min(previous.activeSteps.count - 1, patternPosition / Self.stepUnits)
+        let step = previous.activeSteps[oldOrdinal]
+        let phase = patternPosition % Self.stepUnits
+        let nextOrdinal = plan.activeSteps.firstIndex(of: step) ?? plan.activeSteps.firstIndex(where: { $0 > step }) ?? 0
+        pattern = plan
+        patternPosition = nextOrdinal * Self.stepUnits + phase
+        if lastOrdinal >= 0 { lastOrdinal = plan.activeSteps[nextOrdinal] == step ? nextOrdinal : -1 }
+        for index in voices.indices {
+            let old = previous.pattern.tracks[index]
+            let new = plan.pattern.tracks[index]
+            voices[index].updateEffects(plan.effects[nextOrdinal][index])
+            if !new.enabled || old.sampleIndex != new.sampleIndex || new.steps & plan.pattern.activeSteps == 0 {
+                voices[index].silence()
+            }
+        }
+    }
+
+    @discardableResult
+    public mutating func play() -> Bool {
+        guard target != nil else { return false }
+        if state == .stopped { rewind() }
+        state = .playing
+        return true
+    }
+
+    public mutating func pause() {
+        if state == .playing { state = .paused }
+    }
+
+    public mutating func stop() {
+        state = .stopped
+        rewind()
+    }
+
+    private mutating func rewind() {
+        samplePosition = 0
+        patternPosition = 0
+        lastOrdinal = -1
+        for part in voices.indices { voices[part].silence() }
+        reverb.reset()
+        reverbWasFed = false
+        tailFrames = 0
+    }
+
+    /// Produces one normalized stereo frame. Voices are independent and retrigger on their own part.
+    public mutating func renderFrame() -> (Float, Float) {
+        let (left, right) = renderUnclippedFrame()
+        return (clip(left), clip(right))
+    }
+
+    /// Offline float stems retain their mixer gain and headroom. The hardware
+    /// preview and existing PCM mix exports still apply the final stereo clip.
+    mutating func renderUnclippedFrame() -> (Double, Double) {
+        guard state == .playing else { return (0, 0) }
+        if let pattern {
+            if tailFrames > 0 { return renderReverbTail() }
+            let ordinal = patternPosition / Self.stepUnits
+            if ordinal != lastOrdinal {
+                lastOrdinal = ordinal
+                for part in voices.indices {
+                    voices[part].updateEffects(pattern.effects[ordinal][part])
+                    if let settings = pattern.hits[ordinal][part] {
+                        voices[part].start(settings, tempo: bpm)
+                    }
+                }
+            }
+            let phase = Double(patternPosition % Self.stepUnits) / Double(Self.stepUnits)
+            var left = 0.0, right = 0.0, sendLeft = 0.0, sendRight = 0.0
+            for part in voices.indices {
+                let routed = voices[part].reverbEnabled
+                let (l, r) = voices[part].nextFrame(stepPhase: phase)
+                if routed {
+                    sendLeft += l
+                    sendRight += r
+                } else {
+                    left += l
+                    right += r
+                }
+            }
+            // The global wet/dry knob affects only the parts with reverb enabled.
+            left += sendLeft * (1 - wetMix)
+            right += sendRight * (1 - wetMix)
+            if sendLeft != 0 || sendRight != 0 { reverbWasFed = true }
+            if reverbWasFed {
+                let (wetLeft, wetRight) = reverb.process(left: sendLeft, right: sendRight)
+                left += wetLeft * wetMix
+                right += wetRight * wetMix
+            }
+            patternPosition += bpm
+            let cycleUnits = pattern.activeSteps.count * Self.stepUnits
+            if patternPosition >= cycleUnits {
+                if loopPattern {
+                    patternPosition -= cycleUnits
+                    lastOrdinal = -1
+                } else {
+                    patternPosition = cycleUnits
+                    // A one-shot preview releases its reverb tail after the final step.
+                    // Voices stop at the sequence boundary, as in the existing transport.
+                    for part in voices.indices { voices[part].silence() }
+                    if reverbWasFed && wetMix > 0 { tailFrames = PreviewReverb.tailFrames }
+                    else { state = .stopped }
+                }
+            }
+            return (left * 0.48, right * 0.48)
+        }
+        if let sample {
+            let value = interpolatedPCM(sample.pcm, position: samplePosition) * Double(sample.header.level) / 65535
+            samplePosition += VolcaSample.sampleRate / Double(Self.sampleRate) * sample.speedRatio
+            if samplePosition + 1e-8 >= Double(sample.header.frameCount) {
+                samplePosition = Double(sample.header.frameCount)
+                state = .stopped
+            }
+            return (value, value)
+        }
+        return (0, 0)
+    }
+
+    private mutating func renderReverbTail() -> (Double, Double) {
+        guard wetMix > 0 else {
+            tailFrames = 0
+            state = .stopped
+            return (0, 0)
+        }
+        let (left, right) = reverb.process(left: 0, right: 0)
+        tailFrames -= 1
+        if tailFrames == 0 { state = .stopped }
+        return (left * wetMix * 0.48, right * wetMix * 0.48)
+    }
+}
+
+private struct VoiceSettings: Sendable {
+    let pcm: [UInt8]
+    let start: Double
+    let end: Double
+    let rate: Double
+    let left: Double
+    let right: Double
+    let attack: Double
+    let decay: Double
+    let delayFraction: Double
+    let loop: Bool
+    let reverse: Bool
+
+    init(sample: VolcaSample, pattern: VolcaPattern, part: Int, step: Int) {
+        let offset = 128 + part * 768
+        let flags = pattern.raw[offset + 9]
+        let parameters = PatternStepParameters(pattern: pattern, part: part, step: step)
+        func unit(_ field: PatternParameter) -> Double { Double(parameters.value(field) & 127) / 127 }
+        let frames = Double(sample.header.frameCount)
+        let level = unit(.level) * Double(sample.header.level) / 65535
+        let pan = Double(Int(parameters.value(.pan) & 127) - 64) / 64
+        let base = min(frames - 1, floor(unit(.sampleStart) * frames))
+        let sustain = unit(.ampDecay)
+
+        pcm = sample.pcm
+        start = base
+        end = base + max(1, floor(unit(.sampleLength) * (frames - base)))
+        rate = VolcaSample.sampleRate / Double(PreviewMixer.sampleRate) * sample.speedRatio
+        left = level * min(1, 1 - pan)
+        right = level * min(1, 1 + pan)
+        attack = pow(unit(.ampAttack), 2) * Double(PreviewMixer.sampleRate)
+        decay = sustain == 1 ? .infinity : max(1, pow(sustain, 2) * Double(PreviewMixer.sampleRate) * 2)
+        delayFraction = unit(.triggerDelay)
+        loop = flags & 2 != 0
+        reverse = flags & 8 != 0
+    }
+}
+
+private struct PreviewVoice {
+    private var settings: VoiceSettings?
+    private var effects: PreviewPartEffects?
+    private var pitchEnvelope = PreviewPitchEnvelope()
+    private var highCut = PreviewHiCut()
+    private var cursor = 0.0
+    private var age = 0
+    private var delay = 0
+
+    var reverbEnabled: Bool { effects?.reverb ?? false }
+
+    mutating func silence() { settings = nil; highCut.reset() }
+
+    mutating func updateEffects(_ effects: PreviewPartEffects) { self.effects = effects }
+
+    mutating func start(_ settings: VoiceSettings, tempo: Int) {
+        self.settings = settings
+        cursor = 0
+        age = 0
+        highCut.reset()
+        delay = Int(settings.delayFraction * 15 * Double(PreviewMixer.sampleRate) / Double(tempo))
+    }
+
+    mutating func nextFrame(stepPhase: Double) -> (Double, Double) {
+        guard let settings, let effects else { return (0, 0) }
+        if delay > 0 { delay -= 1; return (0, 0) }
+        if age == 0 {
+            pitchEnvelope.trigger(attack: effects.pitchAttack.value(at: stepPhase), decay: effects.pitchDecay.value(at: stepPhase))
+        }
+        let elapsed = Double(age)
+        let envelope = elapsed < settings.attack ? elapsed / settings.attack : 1 - (elapsed - settings.attack) / settings.decay
+        if envelope <= 0 && age > 0 { silence(); return (0, 0) }
+        let position = settings.reverse ? max(settings.start, settings.end - 1 - cursor) : settings.start + cursor
+        let pcm = interpolatedPCM(settings.pcm, position: position)
+        let value = highCut.process(pcm, control: effects.highCut.value(at: stepPhase)) * envelope
+        let pitch = effects.speed.value(at: stepPhase) + effects.pitchDepth.value(at: stepPhase) * pitchEnvelope.amount(at: age)
+        age += 1
+        cursor += settings.rate * (pitch == 0 ? 1 : exp2(pitch))
+        if cursor >= settings.end - settings.start {
+            if settings.loop { cursor.formTruncatingRemainder(dividingBy: settings.end - settings.start) }
+            else { silence() }
+        }
+        return (value * settings.left, value * settings.right)
+    }
+}
+
+/// Linear interpolation over the sample's original signed 16-bit little-endian PCM.
+private func interpolatedPCM(_ pcm: [UInt8], position: Double) -> Double {
+    let frames = pcm.count / 2
+    let index = min(frames - 1, Int(position))
+    func value(_ frame: Int) -> Double {
+        let offset = frame * 2
+        return Double(Int16(bitPattern: UInt16(pcm[offset]) | UInt16(pcm[offset + 1]) << 8))
+    }
+    let a = value(index)
+    let b = value(min(index + 1, frames - 1))
+    return (a + (b - a) * (position - Double(index))) / 32768
+}
+
+private func clip(_ value: Double) -> Float { Float(min(1, max(-1, value))) }

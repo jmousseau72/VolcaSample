@@ -1,5 +1,7 @@
 # VolcaDesk Web visitor counter
 
+This service is specific to the upstream hosted web beta. For the native application's local library and USB workflow, see the [macOS guide](../macOS/README.md).
+
 The desktop wallpaper at https://simonarrowhead.github.io/VolcaDesk/ uses a bodyless POST to /visit once per page load with the counter enabled. The response includes the shared count of public IP addresses in `value`, the caller’s stable ordinal in `number` and the aggregate page load count in `visits`. GET /visit refreshes just the totals without incrementing them. At 9999, earlier addresses keep their ordinals and new addresses receive a null ordinal. Page loads continue to count. The initial page load count includes one visit per previously recorded address because earlier repeat visits were never recorded.
 
 Use a Cloudflare Worker with CF-Connecting-IP supplied by the edge, a D1 binding named DB, the numbered migrations in drizzle/ in order and a persistent random 256-bit VISITOR_SECRET stored as a runtime secret. Do not rotate or publish that key. The database holds one aggregate page load count and a keyed digest and assigned number per address. No user-controlled address header is accepted as a fallback.

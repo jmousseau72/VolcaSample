@@ -1,5 +1,27 @@
 # VolcaDesk release notes
 
+## macOS 0.1.0 (development milestone)
+
+### Changes
+
+- Native SwiftUI application for macOS 14 and later with Facette System, Light, Dark and Increase Contrast palettes, and traditional filled PCM waveforms.
+- CoreMIDI USB identification, full sample and pattern downloads, and recovery from premature SysEx terminators. The library covers 200 sample slots and 16 stored patterns.
+- Local audio conversion, sample editing, audition and pattern playback with pitch envelopes, hi cut, trigger delay, motion and stereo reverb. Save or reopen complete `.vlcspllib` libraries and compare them with the connected device.
+- Create a blank pattern, select its destination, name, active steps and ten sample assignments. Edit the grid and part parameters, with per-pattern undo and redo. Import Standard MIDI Files from a DAW using pitched sampler tracks, drum-note mapping, quantization or preserved timing and multiple consecutive pattern sections.
+- Export source or preview sample WAV files, pattern mixes, aligned individual WAV stems and MIDI patterns and parts. Batch export covers the complete library.
+- Sample and pattern transfers stage explicit changes, check the device baseline and verify full readback. The Mac suite passed 67 tests. Physical hardware tests verified converted sample uploads, MIDI pattern import and new pattern creation, with temporary test slots restored exactly.
+
+### Zmiany
+
+- Natywna aplikacja SwiftUI dla macOS 14 i nowszych, z systemem Facette, trybem jasnym, ciemnym i zwiększonym kontrastem oraz tradycyjnym wykresem fali PCM.
+- Identyfikacja przez USB MIDI, odczyt 200 slotów sampli i 16 patternów oraz odzyskiwanie danych po przedwczesnych znacznikach końca SysEx.
+- Lokalna konwersja i edycja sampli, odsłuch oraz odtwarzanie patternów z obwiedniami wysokości dźwięku, filtrem hi cut, opóźnieniem wyzwalania, automatyką motion i pogłosem stereo. Zapis i otwieranie pełnych bibliotek `.vlcspllib` oraz porównanie ich z urządzeniem.
+- Tworzenie pustych patternów z wyborem nazwy, slotu, liczby kroków i dziesięciu sampli. Edycja kroków i parametrów tracków z funkcją cofania i ponawiania. Import MIDI z DAW z mapowaniem ścieżek lub nut perkusyjnych, kwantyzacją lub zachowaniem timingu oraz podziałem na kolejne patterny.
+- Eksport WAV sampli, miksów patternów, wyrównanych w czasie plików stem oraz MIDI całych patternów i poszczególnych tracków. Eksport grupowy całej biblioteki.
+- Wysyłanie sampli i patternów po sprawdzeniu stanu urządzenia, z pełną weryfikacją przez ponowny odczyt. Wszystkie 67 testów automatycznych zakończono pomyślnie. Próby sprzętowe potwierdziły konwersję i transfer sampli, import MIDI i tworzenie patternów z przywróceniem pierwotnych danych slotów.
+
+See the [macOS guide](macOS/README.md) for building and using the native app. The following numbered sections retain the upstream Windows and web release history.
+
 ## 0.2.75
 
 ### Changes
@@ -126,7 +148,13 @@
 - Okna potwierdzeń pasują do skórki. Przycisk Anuluj jest oddzielony od przycisków zmieniających dane.
 - Przy starcie VolcaDesk sprawdza wydania na GitHubie. Wybierz O programie → Sprawdź aktualizacje, aby zobaczyć listę zmian także bez internetu.
 
-## Release checklist
+## macOS development and release checklist
+
+- Update the macOS feature guide, build instructions, testing summary and the macOS version entry in these release notes. Keep the version aligned with `macOS/Info.plist`.
+- Run the Swift tests with Xcode's macOS SDK. Build the app bundle, verify its code signature, and document any hardware checks with their restoration results.
+- Commit source and documentation. Keep personal libraries, recordings, exports, logs and build artifacts local. For a packaged public Mac release, complete distribution signing and notarization before publishing the app.
+
+## Original Windows release checklist
 
 Every release must have a list of changes. Before building, add a section with the exact three-part version above the previous release. Include “### Changes” in English and “### Zmiany” in Polish. Describe user-visible changes since the last public build, limitations and any changes affecting saved files or the instrument. Use short plain-text bullets. Never include local paths, private data or internal logs.
 

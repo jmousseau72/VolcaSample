@@ -7,18 +7,22 @@
 *.bundle
 
 # Ustawienia lokalne
+.DS_Store
 .vs/
 .vscode/
 *.user
 *.suo
 
 # Banki, nagrania i diagnostyka
+/Libraries/
 *.vlcspllib
 *.vlcspl*
 *.wav
 *.flac
 *.aif
 *.aiff
+*.mid
+*.midi
 *.log
 *.tmp
 *.dmp

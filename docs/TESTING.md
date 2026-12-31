@@ -1,5 +1,31 @@
 # What has actually been tested?
 
+## Native macOS validation
+
+The macOS 0.1.0 development build passed all 67 Swift tests on Apple Silicon using Xcode's macOS SDK. The [Swift test suite](../macOS/Tests/VolcaCoreTests/) can run with no hardware connected. Use `swift test --package-path macOS` with the full Xcode toolchain.
+
+| Area | Automated coverage |
+| --- | --- |
+| MIDI transport | Endpoint pairing, echoed identity, channel and model validation, fragmented SysEx, 7-bit packing, prematurely terminated packets and timeouts. |
+| Library reads and writes | Complete 200-slot and 16-pattern catalogs, truncated audio replies, sample and pattern acknowledgements, conflict preflight and exact readback, including lost final acknowledgements. |
+| Local libraries | ZIP/XML archive integrity, metadata, stored and deflated entries, invalid archives and round trips. |
+| Samples and previews | Native PCM preservation, format conversion, trim, normalization, sample playback and pattern rendering with envelopes, hi-cut, motion, delay and reverb. |
+| Pattern creation and editing | Blank defaults, available sample assignments, reserved byte preservation, hits, active steps, flags, parameters and SysEx round trips. |
+| DAW interchange | WAV source and preview formats, time-aligned stems and batch cancellation, standard MIDI files, lane mapping, quantization, sub-step timing, multi-pattern imports and simulated uploads. |
+
+Physical USB tests on a Volca Sample 2 confirmed:
+
+- Two full independent downloads of all 150 then-occupied samples (6,155,836 PCM bytes), 200 headers and 16 patterns matched the reference PCM fingerprint. The receiver recovered premature SysEx end markers reported during these captures.
+- Subsequent complete reads of 151 occupied samples (6,249,586 PCM bytes) matched the saved `.vlcspllib` archive. The native save/open workflow verified ZIP CRCs, metadata checksums and all 16 patterns.
+- Temporary converted sample uploads to empty slots were acknowledged and verified by full PCM readback. Empty slots were restored, with matching complete-library fingerprints before and after. A large upload was also recovered through exact readback after a missing final acknowledgement.
+- A temporary pattern edit, a 40-trigger MIDI import and a newly created eight-step pattern with a custom sample assignment were sent to slot 16 in separate tests. Each was read back in full. Independent MIDI reads verified the new sequence and the original 7,936-byte initialization pattern after restoration.
+
+Local application checks also produced 167 batch WAV files (151 samples and 16 pattern mixes), 327 WAV files with all 160 stems included, and 176 MIDI files (16 full patterns and their 160 individual parts). A new sequence created over an existing 40-hit pattern was successfully undone. The sample library and backup archive were intact after the hardware tests. These checks cover the tested device and Mac setup. Local playback and rendered exports approximate the hardware DSP. See the [macOS guide](../macOS/README.md) for additional transfer and preview details.
+
+## Original Windows and web validation
+
+The following sections document tests of the upstream Windows application and web beta.
+
 ## On a physical volca sample 2
 
 I test sending changes from VolcaDesk to my own volca sample 2. The [automated transfer tests](../tests/UploadTests.cs) use a simulated device so they can interrupt a write or reject a sample without risking the music on my Volca.
