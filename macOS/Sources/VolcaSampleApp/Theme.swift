@@ -9,7 +9,7 @@ enum Theme {
 
     /// Window ground, and text on filled buttons.
     static let bg = Token(dark: 0x1f1e1c, light: 0xf2f2f2, onyx: 0x0a0a0a)
-    /// Primary text, filled buttons, waveform and slider thumbs.
+    /// Primary text, filled buttons and slider thumbs.
     static let ink = Token(dark: 0xf2f2f2, light: 0x1f1e1c, onyx: 0xf2f2f2)
     /// Secondary text, unselected names and quiet buttons.
     static let muted = Token(dark: 0xbab6b5, light: 0x5e5a59, onyx: 0xb4b1b0, contrastDark: 0xd7d3d2, contrastLight: 0x343230, contrastOnyx: 0xd7d3d2)

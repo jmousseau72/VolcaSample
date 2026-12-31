@@ -511,7 +511,7 @@ struct SampleWaveform: View {
             kept.clip(to: Path(CGRect(x: size.width * trimRange.lowerBound, y: 0,
                                       width: size.width * (trimRange.upperBound - trimRange.lowerBound), height: size.height)))
             if trimRange != 0...1 { kept.fill(Path(CGRect(origin: .zero, size: size)), with: .style(Theme.bg)) }
-            Self.draw(shape, in: kept, size: size, color: Theme.ink)
+            Self.draw(shape, in: kept, size: size, color: Theme.accent)
         }
         .frame(height: Theme.Layout.waveform)
         .overlay {

@@ -288,7 +288,7 @@ struct HelpTopic: Identifiable {
         HelpTopic("Appearance", "In the Appearance menu and in Settings.", [
             Group("Options", [
                 Entry("Appearance", "System follows your Mac. Light, Dark and Onyx stay as chosen. Onyx is nearly black."),
-                Entry("Dot color", "The color of hits, of the selected sample's line, of the waveform that is playing, of the current section in Song and of the trim handles."),
+                Entry("Dot color", "The color of hits, of the selected sample's line, of the large waveforms and the one that is playing in the list, of the current section in Song and of the trim handles."),
             ]),
         ]),
         HelpTopic("Troubleshooting", "Device shows the MIDI ports and a log of what happened, newest first. Click Activity to hide or show the log.", [
