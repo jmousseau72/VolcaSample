@@ -36,7 +36,11 @@ final class MIDIConnection: ObservableObject {
         var name: String
     }
 
-    @Published private(set) var isBusy = false
+    @Published private(set) var isBusy = false {
+        didSet { if oldValue, !isBusy { openWaitingLibrary() } }
+    }
+    /// A library double-clicked while the app was starting and still finding the Volca.
+    private var waitingLibrary: URL?
     @Published private(set) var readProgress: LibraryReadProgress?
     @Published private(set) var readError: String?
     @Published private(set) var pendingSamples: Set<Int> = []
@@ -278,7 +282,11 @@ final class MIDIConnection: ObservableObject {
     }
 
     func openLibrary(at url: URL) {
-        guard canOpenLibrary, url.isFileURL else { return }
+        guard url.isFileURL else { return }
+        guard canOpenLibrary else {
+            if library == nil, isBusy { waitingLibrary = url }
+            return
+        }
         Task {
             guard canOpenLibrary, await confirmLibraryReplacement(action: "Open Library"), canOpenLibrary else { return }
             fileOperation = "Opening \(url.lastPathComponent)…"
@@ -290,6 +298,13 @@ final class MIDIConnection: ObservableObject {
                 record("Opened \(url.lastPathComponent): \(loaded.occupiedCount) samples, 16 patterns.")
             } catch { fileError = error.localizedDescription }
         }
+    }
+
+    private func openWaitingLibrary() {
+        guard let url = waitingLibrary else { return }
+        waitingLibrary = nil
+        // Something else may have filled the library meanwhile.
+        Task { if library == nil { openLibrary(at: url) } }
     }
 
     /// Starts with empty slots and blank patterns. Nothing on the Volca changes.
