@@ -86,7 +86,12 @@ enum Theme {
         static let sliderThumb: CGFloat = 12
         static let partPopover: CGFloat = 600
         static let sampleSearch: CGFloat = 220
-        static let volumeSlider: CGFloat = 160
+        static let sampleLane: CGFloat = 34
+        static let sampleName: CGFloat = 200
+        static let sampleReadout: CGFloat = 72
+        static let selectedDurationDot: CGFloat = 12
+        static let durationDot: CGFloat = 6
+        static let waveform: CGFloat = 120
     }
 
     enum Radius {
@@ -137,6 +142,8 @@ enum Theme {
         /// Selected or primary body text.
         static let bodyStrong = TypeRole(.inter, size: 13, line: 20, weight: 600)
         static let small = TypeRole(.inter, size: 12, line: 16, weight: 400)
+        /// The one primary action set in small text.
+        static let smallStrong = TypeRole(.inter, size: 12, line: 16, weight: 600)
         static let readout = TypeRole(.jetBrainsMono, size: 12, line: 16, weight: 500)
         /// The 1–16 step header.
         static let step = TypeRole(.jetBrainsMono, size: 11, line: 14, weight: 500)

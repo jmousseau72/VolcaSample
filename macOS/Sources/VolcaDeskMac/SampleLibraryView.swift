@@ -14,12 +14,10 @@ struct SampleLibraryView: View {
     @AppStorage("showEmptySlots") private var showEmpty = false
     @State private var importing = false
     @State private var importTarget: Int?
-    @State private var conversionStatus: String?
-    @State private var importSummary: String?
     @State private var dropTargeted = false
     @State private var editing: VolcaSample?
-    @State private var confirmSend = false
-    @State private var confirmDiscard = false
+    @FocusState private var focus: Field?
+    private enum Field { case search, lanes }
     @State private var error: String?
     private var visible: [VolcaSample] {
         library.samples.filter { sample in
@@ -27,90 +25,15 @@ struct SampleLibraryView: View {
         }
     }
     private var selected: VolcaSample? { selection.flatMap { id in visible.first { $0.id == id } } }
-    private var converting: Bool { conversionStatus != nil }
+    private var converting: Bool { workspace.isConverting }
+    private var freeSlots: Int { library.samples.filter(\.isEmpty).count }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x16) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: Theme.Space.x4) {
-                    Text("Samples").themeText(Theme.Text.titleSmall)
-                    Text("\(library.occupiedCount) occupied slots · 200 total · \(formatBytes(library.audioBytes)) PCM · \(library.downloadedAudioCount)/\(library.occupiedCount) audio available")
-                        .themeText(Theme.Text.body).foregroundStyle(Theme.muted)
-                }
-                Spacer()
-                Button { beginImport(target: nil) } label: { Label("Import Audio…", systemImage: "square.and.arrow.down") }
-                    .disabled(!canEdit || !library.samples.contains(where: \.isEmpty))
-                    .help("Import audio files and automatically convert them to 31,250 Hz, 16-bit mono PCM")
-                if connection.requiresDeviceComparison {
-                    Button(action: connection.compareLocalLibrary) { Label("Compare with Volca", systemImage: "arrow.left.arrow.right") }
-                        .buttonStyle(.filled)
-                        .disabled(!connection.canCompareLocalLibrary || converting)
-                        .help("Read the connected device and stage sample differences without replacing the local library")
-                } else {
-                    Button { confirmSend = true } label: { Label("Send to Volca", systemImage: "arrow.up.to.line") }
-                        .buttonStyle(.filled)
-                        .disabled(!connection.canTransfer || converting)
-                }
-            }
-            importPanel
-            if !connection.pendingSamples.isEmpty {
-                HStack {
-                    Label("\(connection.pendingSamples.count) staged change\(connection.pendingSamples.count == 1 ? "" : "s")", systemImage: "circle.fill")
-                        .foregroundStyle(Theme.ink)
-                    Spacer()
-                    Text("\(formatBytes(library.audioBytes)) / \(formatBytes(VolcaLibrary.writableAudioBytes))")
-                        .themeText(Theme.Text.readout)
-                    if !connection.pendingSamples.isEmpty {
-                        Button("Discard Changes…") { confirmDiscard = true }.disabled(connection.isBusy || connection.isTransmittingSysEx || converting)
-                    }
-                }
-                .themeText(Theme.Text.small)
-            }
-            HStack(spacing: Theme.Space.x12) {
-                TextField("Search samples or slot", text: $search).textFieldStyle(.roundedBorder).frame(maxWidth: 280)
-                Spacer()
-            }
-            Table(visible, selection: $workspace.sampleID) {
-                TableColumn("Slot") { sample in Text(String(format: "%03d", sample.id)).themeText(Theme.Text.readout) }.width(42)
-                TableColumn("Name") { sample in Text(sample.name).themeText(Theme.Text.body).lineLimit(1).help(sample.name) }.width(min: 110, ideal: 135)
-                TableColumn("Duration") { sample in metric(sample, String(format: "%.3f s", sample.duration)) }.width(76)
-                TableColumn("Size") { sample in metric(sample, formatBytes(sample.audioByteCount)) }.width(65)
-                TableColumn("Level") { sample in metric(sample, String(format: "%.0f%%", sample.levelPercent)) }.width(45)
-                TableColumn("Speed") { sample in metric(sample, String(format: "%.2f×", sample.speedRatio)) }.width(48)
-                TableColumn("Audio") { sample in
-                    Text(connection.uncertainSamples.contains(sample.id) ? "Unverified" : connection.pendingSamples.contains(sample.id) ? "Staged" : connection.isUnsavedSample(sample) ? "Edited" : sample.isEmpty ? "—" : sample.hasAudio ? "Ready" : sample.audioError != nil ? "Incomplete" : "Pending")
-                        .themeText(Theme.Text.small)
-                        .foregroundStyle(sample.audioError != nil || connection.pendingSamples.contains(sample.id) ? Theme.ink : Theme.muted)
-                        .help(sample.audioError ?? "")
-                }.width(75)
-            }
-            .contextMenu(forSelectionType: Int.self) { ids in
-                if let sample = library.samples.first(where: { ids.contains($0.id) }) {
-                    if sample.hasAudio {
-                        Button("Audition Sample") { player.playSample(sample) }
-                        Menu("Export WAV") { sampleExportActions(sample) }
-                            .disabled(!connection.canExportAudio || converting)
-                        Button("Edit Sample…") { beginEdit(sample) }.disabled(!canEdit)
-                        Button("Clear Slot", role: .destructive) { clear(sample) }.disabled(!canEdit)
-                    }
-                    Button(sample.isEmpty ? "Import into Slot…" : "Replace Sample…") { beginImport(target: sample.id) }
-                        .disabled(!canEdit || (!sample.isEmpty && !sample.hasAudio))
-                    if connection.pendingSamples.contains(sample.id) {
-                        Button("Discard Slot Change") { player.stop(); connection.discardSampleChanges([sample.id]) }.disabled(connection.isBusy || connection.isTransmittingSysEx || converting)
-                    }
-                }
-            } primaryAction: { ids in
-                if let sample = library.samples.first(where: { ids.contains($0.id) }), sample.hasAudio {
-                    player.playSample(sample)
-                }
-            }
-            .frame(minHeight: 150)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.pad))
-            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule) }
-            waveformPanel
+        TwoColumnScreen { leftColumn } right: { rightColumn }
+        .onAppear {
+            selectFirst()
+            Task { focus = .lanes }
         }
-        .padding(Theme.Space.x24)
-        .onAppear { selectFirst() }
         .onChange(of: visible.map(\.id)) { _, _ in selectFirst() }
         .onChange(of: selection) { _, _ in
             if selectionSetByView {
@@ -136,16 +59,6 @@ struct SampleLibraryView: View {
                 catch { self.error = error.localizedDescription; editing = nil }
             }
         }
-        .alert("Send staged samples to Volca?", isPresented: $confirmSend) {
-            Button("Cancel", role: .cancel) {}
-            Button("Send to Volca") { player.stop(); connection.transferSamples() }
-        } message: {
-            Text("The following \(connection.pendingSamples.count) slots will be written to device memory: \(connection.pendingSamples.sorted().map { String(format: "%03d", $0) }.joined(separator: ", ")). Existing samples in those slots will be replaced or cleared. Stop the Volca sequencer and keep USB and power connected. Each write is read back for verification.")
-        }
-        .alert("Discard staged sample changes?", isPresented: $confirmDiscard) {
-            Button("Cancel", role: .cancel) {}
-            Button("Discard Changes", role: .destructive) { player.stop(); connection.discardSampleChanges(connection.pendingSamples) }
-        } message: { Text("Restore the last downloaded or verified versions in the local library. Any unverified device write will require another read.") }
         .alert("Sample operation failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) { error = nil }
         } message: { Text(error ?? "") }
@@ -153,32 +66,110 @@ struct SampleLibraryView: View {
 
     private var canEdit: Bool { connection.canEditSamples && !converting }
 
-    private var importPanel: some View {
+    // MARK: Left column
+
+    @ViewBuilder
+    private var leftColumn: some View {
+        ColumnHeader(caption: selected.map { String(format: "Slot %03d", $0.id) } ?? "Samples",
+                     title: selected.map { $0.isEmpty ? "Empty" : $0.name } ?? "No sample",
+                     meta: selected.map(meta) ?? (search.isEmpty ? "This library has no samples" : "Nothing matches your search"))
         HStack(spacing: Theme.Space.x12) {
-            if converting {
-                ProgressView().controlSize(.small)
-            } else {
-                Image(systemName: "waveform.badge.plus")
-                    .foregroundStyle(Theme.ink)
+            RoundPlayButton(isPlaying: currentPreview?.state == .playing, label: "Play sample") {
+                if let selected { player.toggleSample(selected) }
             }
-            VStack(alignment: .leading, spacing: Theme.Space.x4) {
-                Text(conversionStatus ?? importSummary ?? "Drop audio files here to import")
-                    .themeText(Theme.Text.bodyStrong)
-                    .lineLimit(1)
-                Text("Automatic conversion to 31,250 Hz · 16-bit mono PCM")
-                    .themeText(Theme.Text.small)
-                    .foregroundStyle(Theme.muted)
-            }
-            Spacer()
-            Text("\(library.samples.filter(\.isEmpty).count) free slots")
-                .themeText(Theme.Text.readout)
-                .foregroundStyle(Theme.muted)
+            .disabled(selected?.hasAudio != true)
+            .keyboardShortcut(focus == .search ? nil : KeyboardShortcut(.space, modifiers: []))
+            .popover(isPresented: $workspace.showsPreviewLevels, arrowEdge: .bottom) { PreviewLevels(player: player) }
+            Text(String(format: "%.3f / %.3f s", currentPreview?.elapsed ?? 0, selected?.duration ?? 0))
+                .themeText(Theme.Text.readout).foregroundStyle(Theme.muted)
+                .accessibilityLabel("Playback time")
         }
-        .padding(Theme.Space.x12)
-        .background(dropTargeted && canEdit ? Theme.bg : Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+        .padding(.top, Theme.Space.x28)
+        HStack(spacing: Theme.Space.x16) {
+            Button("Edit") { if let selected { beginEdit(selected) } }
+                .disabled(!canEdit || selected?.hasAudio != true)
+            Button(selected?.isEmpty == true ? "Import here" : "Replace") { beginImport(target: selected?.id) }
+                .disabled(!canEdit || selected == nil || (selected?.isEmpty == false && selected?.hasAudio == false))
+        }
+        .buttonStyle(TextButtonStyle())
+        .padding(.top, Theme.Space.x16)
+        Spacer(minLength: Theme.Space.x24)
+        if let selected, selected.hasAudio {
+            SampleWaveform(sample: selected, playhead: currentPreview?.fraction, showsTimes: false).id(selected.id)
+        } else if let selected, !selected.isEmpty {
+            Text(selected.audioError ?? "Audio is waiting to be downloaded")
+                .themeText(Theme.Text.small).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func meta(_ sample: VolcaSample) -> String {
+        if sample.isEmpty { return state(sample) ?? "Free slot" }
+        return [String(format: "%.3f s", sample.duration), formatBytes(sample.audioByteCount), state(sample)]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Only what differs from a plain, sent and complete sample.
+    private func state(_ sample: VolcaSample) -> String? {
+        connection.uncertainSamples.contains(sample.id) ? "Unverified"
+            : connection.pendingSamples.contains(sample.id) ? "Staged"
+            : connection.isUnsavedSample(sample) ? "Edited" : nil
+    }
+
+    // MARK: Right column
+
+    private var rightColumn: some View {
+        let showsDrop = dropTargeted && canEdit
+        let samples = visible
+        let longest = library.samples.map(\.duration).max() ?? 0
+        return VStack(spacing: 0) {
+            HStack(spacing: Theme.Space.x16) {
+                searchField
+                Spacer(minLength: 0)
+                Text(showsDrop ? "Drop to import · \(freeSlots) free" : "\(library.occupiedCount) of \(library.samples.count) slots · \(freeSlots) free")
+                    .themeText(Theme.Text.small).foregroundStyle(showsDrop ? Theme.ink : Theme.soft)
+                    .lineLimit(1).fixedSize()
+                Button("Import audio") { beginImport(target: nil) }
+                    .buttonStyle(TextButtonStyle(color: Theme.ink, role: Theme.Text.smallStrong))
+                    .disabled(!canEdit || freeSlots == 0)
+                    .help("Import audio files into the free slots. You can also drop them on this list")
+            }
+            .frame(height: Theme.Layout.headerRow)
+            LaneRule()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(samples) { sample in
+                            SampleLane(sample: sample, longest: longest, state: state(sample), isSelected: sample.id == selection) {
+                                selection = sample.id
+                                focus = .lanes
+                            } play: { if sample.hasAudio { player.playSample(sample) } }
+                                .contextMenu { laneMenu(sample) }
+                                .id(sample.id)
+                        }
+                    }
+                }
+                .focusable()
+                .focused($focus, equals: .lanes)
+                .focusEffectDisabled()
+                .onMoveCommand { direction in
+                    switch direction {
+                    case .up: move(-1, in: samples)
+                    case .down: move(1, in: samples)
+                    default: break
+                    }
+                }
+                .onKeyPress(.pageUp) { move(-10, in: samples); return .handled }
+                .onKeyPress(.pageDown) { move(10, in: samples); return .handled }
+                .onKeyPress(.home) { move(-samples.count, in: samples); return .handled }
+                .onKeyPress(.end) { move(samples.count, in: samples); return .handled }
+                .onChange(of: selection) { _, id in if let id { proxy.scrollTo(id) } }
+                .accessibilityLabel("Samples")
+            }
+        }
+        .contentShape(Rectangle())
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.pad)
-                .strokeBorder(dropTargeted && canEdit ? Theme.ink : Theme.line, style: StrokeStyle(lineWidth: Theme.Stroke.rule, dash: [Theme.Space.x4, Theme.Space.x4]))
+            if showsDrop { Rectangle().strokeBorder(Theme.ink, lineWidth: Theme.Stroke.rule).padding(-Theme.Space.x8) }
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard canEdit, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
@@ -186,6 +177,46 @@ struct SampleLibraryView: View {
             importFiles(urls, target: nil)
             return true
         } isTargeted: { targeted in dropTargeted = targeted }
+    }
+
+    private var searchField: some View {
+        TextField("Search samples or slot", text: $search, prompt: Text("Search samples or slot").foregroundStyle(Theme.soft))
+            .textFieldStyle(.plain)
+            .themeText(Theme.Text.small)
+            .focused($focus, equals: .search)
+            .onExitCommand { search = ""; focus = .lanes }
+            .onSubmit { focus = .lanes }
+            .frame(width: Theme.Layout.sampleSearch, height: Theme.Layout.target)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(focus == .search ? Theme.ink : Theme.faint)
+                    .frame(height: focus == .search ? Theme.Stroke.strong : Theme.Stroke.rule)
+            }
+    }
+
+    private func move(_ change: Int, in samples: [VolcaSample]) {
+        guard !samples.isEmpty else { return }
+        let index = samples.firstIndex { $0.id == selection } ?? 0
+        selection = samples[max(0, min(samples.count - 1, index + change))].id
+    }
+
+    @ViewBuilder
+    private func laneMenu(_ sample: VolcaSample) -> some View {
+        if sample.hasAudio {
+            Button("Audition Sample") { player.playSample(sample) }
+            Menu("Export WAV") {
+                Button("Preview (level and speed)…") { connection.exportSample(sample, mode: .preview) }
+                Button("Source PCM…") { connection.exportSample(sample, mode: .source) }
+            }
+            .disabled(!connection.canExportAudio || converting)
+            Button("Edit Sample…") { beginEdit(sample) }.disabled(!canEdit)
+            Button("Clear Slot", role: .destructive) { clear(sample) }.disabled(!canEdit)
+        }
+        Button(sample.isEmpty ? "Import into Slot…" : "Replace Sample…") { beginImport(target: sample.id) }
+            .disabled(!canEdit || (!sample.isEmpty && !sample.hasAudio))
+        if connection.pendingSamples.contains(sample.id) {
+            Button("Discard Slot Change") { player.stop(); connection.discardSampleChanges([sample.id]) }
+                .disabled(connection.isBusy || connection.isTransmittingSysEx || converting)
+        }
     }
 
     private func beginImport(target: Int?) {
@@ -203,16 +234,16 @@ struct SampleLibraryView: View {
         let expected = Dictionary(uniqueKeysWithValues: jobs.map { ($0.1, library.samples[$0.1]) })
         let libraryDate = library.readAt
         let availableBytes = VolcaLibrary.writableAudioBytes - library.audioBytes + expected.values.reduce(0) { $0 + $1.audioByteCount }
-        importSummary = nil
-        conversionStatus = "Preparing \(jobs.count) audio file\(jobs.count == 1 ? "" : "s")…"
+        workspace.importSummary = nil
+        workspace.conversionStatus = "Preparing \(jobs.count) audio file\(jobs.count == 1 ? "" : "s")…"
         Task {
-            defer { conversionStatus = nil }
+            defer { workspace.conversionStatus = nil }
             do {
                 var samples: [VolcaSample] = []
                 var usedBytes = 0
                 for (index, job) in jobs.enumerated() {
                     let (url, slot) = job
-                    conversionStatus = "Converting \(index + 1) of \(jobs.count) · \(url.lastPathComponent)"
+                    workspace.conversionStatus = "Converting \(index + 1) of \(jobs.count) · \(url.lastPathComponent)"
                     let remaining = availableBytes - usedBytes
                     do {
                         let sample = try await Task.detached(priority: .userInitiated) {
@@ -226,7 +257,7 @@ struct SampleLibraryView: View {
                 }
                 // No partial local commit if conversion or capacity validation fails.
                 try connection.stageSamples(samples, replacing: expected, libraryDate: libraryDate)
-                importSummary = "Imported \(samples.count) sample\(samples.count == 1 ? "" : "s") · \(formatBytes(usedBytes)) PCM"
+                workspace.importSummary = "Imported \(samples.count) sample\(samples.count == 1 ? "" : "s") · \(formatBytes(usedBytes)) PCM"
                 search = ""
                 if selection != samples.first?.id {
                     selectionSetByView = true
@@ -257,60 +288,88 @@ struct SampleLibraryView: View {
         return player.playhead
     }
 
-    private func metric(_ sample: VolcaSample, _ value: String) -> some View {
-        Text(sample.isEmpty ? "—" : value).themeText(Theme.Text.readout).frame(maxWidth: .infinity, alignment: .trailing)
-    }
+}
 
-    @ViewBuilder
-    private func sampleExportActions(_ sample: VolcaSample) -> some View {
-        Button("Preview (level and speed)…") { connection.exportSample(sample, mode: .preview) }
-        Button("Source PCM…") { connection.exportSample(sample, mode: .source) }
-    }
+/// One slot: its name, a line as long as its sound, and its duration.
+private struct SampleLane: View {
+    let sample: VolcaSample
+    let longest: Double
+    let state: String?
+    let isSelected: Bool
+    let select: () -> Void
+    let play: () -> Void
+    @State private var isHovered = false
 
-    private var waveformPanel: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x12) {
-            HStack {
-                Text(selected.map { "\(String(format: "%03d", $0.id)) · \($0.name)" } ?? "Waveform").themeText(Theme.Text.bodyStrong).lineLimit(1)
-                Spacer()
-                if let selected {
-                    Button("Edit…") { beginEdit(selected) }.disabled(!canEdit || !selected.hasAudio)
-                    Button(selected.isEmpty ? "Import here…" : "Replace…") { beginImport(target: selected.id) }
-                        .disabled(!canEdit || (!selected.isEmpty && !selected.hasAudio))
+    private var textColor: Color { sample.isEmpty && !isSelected ? Theme.faint : isSelected || isHovered ? Theme.ink : Theme.muted }
+    private var showsLevel: Bool { sample.hasAudio && String(format: "%.0f", sample.levelPercent) != "100" }
+    private var showsSpeed: Bool { sample.hasAudio && String(format: "%.2f", sample.speedRatio) != "1.00" }
+
+    var body: some View {
+        Button(action: select) {
+            HStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Text(String(format: "%03d", sample.id)).themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
+                        .frame(width: Theme.Layout.slotNumber, alignment: .leading)
+                    Text(sample.isEmpty ? "Empty" : sample.name)
+                        .themeText(isSelected ? Theme.Text.bodyStrong : Theme.Text.body)
+                        .lineLimit(1).help(sample.name)
+                    Spacer(minLength: Theme.Space.x8)
                 }
-                if let selected, !selected.isEmpty { Text("31,250 Hz · 16-bit mono").themeText(Theme.Text.readout).foregroundStyle(Theme.muted) }
-            }
-            if let selected, selected.hasAudio {
-                SampleWaveform(sample: selected, playhead: currentPreview?.fraction).id(selected.id)
-            } else {
-                Text(selected?.audioError ?? (selected?.isEmpty == false ? "Audio is waiting to be downloaded" : "No audio in the selected slot")).themeText(Theme.Text.body)
-                    .foregroundStyle(Theme.muted)
-                    .frame(maxWidth: .infinity, minHeight: 105)
-            }
-            HStack(spacing: Theme.Space.x12) {
-                PreviewControls(player: player, target: selectedTarget, title: "Play sample", enabled: selected?.hasAudio == true) {
-                    if let selected { player.toggleSample(selected) }
+                .frame(width: Theme.Layout.sampleName)
+                if sample.hasAudio {
+                    durationLine
+                } else {
+                    Text(sample.isEmpty ? "" : "No audio").themeText(Theme.Text.body).foregroundStyle(Theme.muted)
+                        .help(sample.audioError ?? "Audio is waiting to be downloaded")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text(String(format: "%.3f / %.3f s", currentPreview?.elapsed ?? 0, selected?.duration ?? 0))
-                    .themeText(Theme.Text.readout)
-                    .foregroundStyle(Theme.muted)
-                    .monospacedDigit()
-                Spacer()
-                if let selected {
-                    Menu {
-                        sampleExportActions(selected)
-                    } label: {
-                        Label("Export WAV", systemImage: "square.and.arrow.up")
-                    }
-                    .fixedSize()
-                    .disabled(!selected.hasAudio || !connection.canExportAudio || converting)
-                    .help("Export the sample preview or its original-format PCM as a WAV file")
+                HStack(spacing: Theme.Space.x12) {
+                    if let state { Text(state).themeText(Theme.Text.small).foregroundStyle(Theme.muted) }
+                    if showsLevel { Text(String(format: "%.0f%%", sample.levelPercent)).help("Level") }
+                    if showsSpeed { Text(String(format: "%.2f×", sample.speedRatio)).help("Speed") }
                 }
-                PreviewVolume(player: player)
+                .themeText(Theme.Text.readout).lineLimit(1).fixedSize()
+                .padding(.leading, Theme.Space.x16)
+                Text(sample.isEmpty ? "" : String(format: "%.3f s", sample.duration)).themeText(Theme.Text.readout)
+                    .frame(width: Theme.Layout.sampleReadout, alignment: .trailing)
             }
+            .foregroundStyle(textColor)
+            .frame(height: Theme.Layout.sampleLane)
+            .overlay(alignment: .bottom) { LaneRule() }
+            .contentShape(Rectangle())
         }
-        .padding(Theme.Space.x16)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
-        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule) }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .onHover { isHovered = $0 }
+        .simultaneousGesture(TapGesture(count: 2).onEnded(play))
+        .accessibilityLabel("Slot \(sample.id), \(sample.isEmpty ? "empty" : sample.name)")
+        .accessibilityValue(accessibilityValue)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: "Audition", play)
+    }
+
+    private var accessibilityValue: String {
+        if sample.isEmpty { return state ?? "" }
+        return [String(format: "%.3f seconds", sample.duration), sample.hasAudio ? nil : "No audio",
+                showsLevel ? String(format: "level %.0f percent", sample.levelPercent) : nil,
+                showsSpeed ? String(format: "speed %.2f", sample.speedRatio) : nil, state]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private var durationLine: some View {
+        let dot = isSelected ? Theme.Layout.selectedDurationDot : Theme.Layout.durationDot
+        let color = isSelected ? Theme.accent : Theme.faint
+        return GeometryReader { geometry in
+            // Dots of both sizes end on the same centre.
+            let travel = geometry.size.width - Theme.Layout.selectedDurationDot / 2
+            let end = longest > 0 ? travel * CGFloat(sample.duration / longest) : 0
+            ZStack(alignment: .leading) {
+                Rectangle().fill(color).frame(width: end, height: isSelected ? Theme.Stroke.strong : Theme.Stroke.rule)
+                Circle().fill(color).frame(width: dot, height: dot).offset(x: end - dot / 2)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -318,6 +377,7 @@ struct SampleWaveform: View {
     let sample: VolcaSample
     let playhead: Double?
     var trimRange: ClosedRange<Double>? = nil
+    var showsTimes = true
     @State private var envelope: [VolcaSample.WaveformRange] = []
     private var displayedDuration: Double {
         trimRange == nil ? sample.duration : Double(sample.header.frameCount) / VolcaSample.sampleRate
@@ -328,11 +388,11 @@ struct SampleWaveform: View {
             let values = envelope
             Canvas { context, size in
                 let center = size.height / 2
-                let scale = center - 5
+                let scale = center
                 var baseline = Path()
                 baseline.move(to: CGPoint(x: 0, y: center))
                 baseline.addLine(to: CGPoint(x: size.width, y: center))
-                context.stroke(baseline, with: .color(Theme.line), lineWidth: Theme.Stroke.rule)
+                context.stroke(baseline, with: .color(Theme.ink), lineWidth: Theme.Stroke.rule)
                 guard !values.isEmpty else { return }
 
                 let spacing = size.width / CGFloat(values.count)
@@ -354,8 +414,7 @@ struct SampleWaveform: View {
                 let color = Theme.ink
                 context.fill(path, with: .color(color))
             }
-            .frame(height: 105)
-            .background(Theme.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+            .frame(height: Theme.Layout.waveform)
             .overlay {
                 if let trimRange {
                     GeometryReader { geometry in
@@ -379,11 +438,13 @@ struct SampleWaveform: View {
             .onAppear { envelope = sample.waveformEnvelope(count: 900) }
             .onChange(of: sample) { _, updated in envelope = updated.waveformEnvelope(count: 900) }
             .accessibilityLabel("Waveform of \(sample.name), \(String(format: "%.3f", displayedDuration)) seconds")
-            HStack {
-                Text("0.000 s")
-                Spacer()
-                Text(String(format: "%.3f s", displayedDuration))
-            }.themeText(Theme.Text.readout).foregroundStyle(Theme.muted)
+            if showsTimes {
+                HStack {
+                    Text("0.000 s")
+                    Spacer()
+                    Text(String(format: "%.3f s", displayedDuration))
+                }.themeText(Theme.Text.readout).foregroundStyle(Theme.muted)
+            }
         }
     }
 }

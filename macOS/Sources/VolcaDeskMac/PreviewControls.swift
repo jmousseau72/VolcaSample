@@ -111,19 +111,3 @@ struct PreviewControls: View {
         .controlSize(.regular)
     }
 }
-
-struct PreviewVolume: View {
-    @ObservedObject var player: AudioPreviewPlayer
-    var body: some View {
-        HStack(spacing: Theme.Space.x8) {
-            Image(systemName: player.volume == 0 ? "speaker.slash" : "speaker.wave.2")
-                .foregroundStyle(Theme.muted)
-                .accessibilityHidden(true)
-            Slider(value: $player.volume, in: 0...1) { Text("Preview volume") }
-                .labelsHidden()
-                .frame(width: 96)
-                .accessibilityLabel("Preview volume")
-                .accessibilityValue("\(Int(player.volume * 100)) percent")
-        }
-    }
-}
