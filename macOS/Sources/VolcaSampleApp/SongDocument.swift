@@ -27,7 +27,7 @@ final class SongDocument: ObservableObject {
     /// The open library's file name, kept in the song so that a warning can name it.
     var libraryName: String?
 
-    static let fileType = UTType(exportedAs: "com.jmousseau.volcasample.song", conformingTo: .json)
+    static let fileType = UTType(exportedAs: "com.jmousseau.volcasample.songfile", conformingTo: .data)
 
     var hasUnsavedChanges: Bool { song != saved }
     var canUndo: Bool { !undoStack.isEmpty }

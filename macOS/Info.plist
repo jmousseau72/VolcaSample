@@ -31,16 +31,16 @@
             <key>CFBundleTypeIconFile</key><string>SongFile</string>
             <key>CFBundleTypeRole</key><string>Editor</string>
             <key>LSHandlerRank</key><string>Owner</string>
-            <key>LSItemContentTypes</key><array><string>com.jmousseau.volcasample.song</string></array>
+            <key>LSItemContentTypes</key><array><string>com.jmousseau.volcasample.songfile</string></array>
         </dict>
     </array>
     <key>UTExportedTypeDeclarations</key>
     <array>
         <dict>
             <key>UTTypeIconFile</key><string>SongFile</string>
-            <key>UTTypeIdentifier</key><string>com.jmousseau.volcasample.song</string>
+            <key>UTTypeIdentifier</key><string>com.jmousseau.volcasample.songfile</string>
             <key>UTTypeDescription</key><string>VolcaSample Song</string>
-            <key>UTTypeConformsTo</key><array><string>public.json</string></array>
+            <key>UTTypeConformsTo</key><array><string>public.data</string></array>
             <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>volcasong</string><string>vdsong</string></array></dict>
         </dict>
     </array>
