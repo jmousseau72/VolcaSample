@@ -16,6 +16,9 @@ struct SampleLibraryView: View {
     @State private var importTarget: Int?
     @State private var dropTargeted = false
     @State private var editing: VolcaSample?
+    /// The sample that was just asked to play, until the player has started it.
+    @State private var starting: VolcaSample.ID?
+    @State private var startTask: Task<Void, Never>?
     @FocusState private var focus: Field?
     private enum Field { case search, lanes }
     @State private var error: String?
@@ -30,6 +33,7 @@ struct SampleLibraryView: View {
 
     var body: some View {
         TwoColumnScreen { leftColumn } right: { rightColumn }
+        .onDisappear { startTask?.cancel(); starting = nil }
         .onAppear {
             selectFirst()
             Task { focus = .lanes }
@@ -41,9 +45,9 @@ struct SampleLibraryView: View {
                 return
             }
             if auditionOnSelection, let selected, selected.hasAudio {
-                player.playSample(selected)
-            } else if let target = player.playhead.target, target != selected.map({ .sample($0.id) }) {
-                player.stop()
+                audition(selected)
+            } else if starting != nil || (player.playhead.target != nil && player.playhead.target != selected.map({ .sample($0.id) })) {
+                stopPreview()
             }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio], allowsMultipleSelection: importTarget == nil) { result in
@@ -55,7 +59,7 @@ struct SampleLibraryView: View {
         .sheet(item: $editing) { sample in
             let libraryDate = library.readAt
             SampleEditorView(sample: sample, player: player) { updated in
-                do { try connection.stageSamples([updated], replacing: [sample.id: sample], libraryDate: libraryDate); player.stop(); editing = nil }
+                do { try connection.stageSamples([updated], replacing: [sample.id: sample], libraryDate: libraryDate); stopPreview(); editing = nil }
                 catch { self.error = error.localizedDescription; editing = nil }
             }
         }
@@ -74,8 +78,8 @@ struct SampleLibraryView: View {
                      title: selected.map { $0.isEmpty ? "Empty" : $0.name } ?? "No sample",
                      meta: selected.map(meta) ?? (search.isEmpty ? "This library has no samples" : "Nothing matches your search"))
         HStack(spacing: Theme.Space.x12) {
-            RoundPlayButton(isPlaying: currentPreview?.state == .playing, label: "Play sample") {
-                if let selected { player.toggleSample(selected) }
+            RoundPlayButton(isPlaying: selected.map(isPlaying) ?? false, label: "Play sample") {
+                if let selected { toggle(selected) }
             }
             .disabled(selected?.hasAudio != true)
             .keyboardShortcut(focus == .search ? nil : KeyboardShortcut(.space, modifiers: []))
@@ -143,7 +147,7 @@ struct SampleLibraryView: View {
                             SampleLane(sample: sample, longest: longest, state: state(sample), isSelected: sample.id == selection, isPlaying: isPlaying(sample)) {
                                 selection = sample.id
                                 focus = .lanes
-                            } play: { if sample.hasAudio { player.playSample(sample) } }
+                            } play: { if sample.hasAudio { audition(sample) } }
                                 .contextMenu { laneMenu(sample) }
                                 .id(sample.id)
                         }
@@ -173,7 +177,7 @@ struct SampleLibraryView: View {
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard canEdit, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
-            player.stop()
+            stopPreview()
             importFiles(urls, target: nil)
             return true
         } isTargeted: { targeted in dropTargeted = targeted }
@@ -204,7 +208,7 @@ struct SampleLibraryView: View {
     @ViewBuilder
     private func laneMenu(_ sample: VolcaSample) -> some View {
         if sample.hasAudio {
-            Button("Audition Sample") { player.playSample(sample) }
+            Button("Audition Sample") { audition(sample) }
             Menu("Export WAV") {
                 Button("Preview (level and speed)…") { connection.exportSample(sample, mode: .preview) }
                 Button("Source PCM…") { connection.exportSample(sample, mode: .source) }
@@ -216,13 +220,13 @@ struct SampleLibraryView: View {
         Button(sample.isEmpty ? "Import into Slot…" : "Replace Sample…") { beginImport(target: sample.id) }
             .disabled(!canEdit || (!sample.isEmpty && !sample.hasAudio))
         if connection.pendingSamples.contains(sample.id) {
-            Button("Discard Slot Change") { player.stop(); connection.discardSampleChanges([sample.id]) }
+            Button("Discard Slot Change") { stopPreview(); connection.discardSampleChanges([sample.id]) }
                 .disabled(connection.isBusy || connection.isTransmittingSysEx || converting)
         }
     }
 
     private func beginImport(target: Int?) {
-        player.stop()
+        stopPreview()
         importTarget = target
         importing = true
     }
@@ -269,10 +273,10 @@ struct SampleLibraryView: View {
         }
     }
 
-    private func beginEdit(_ sample: VolcaSample) { player.stop(); editing = sample }
+    private func beginEdit(_ sample: VolcaSample) { stopPreview(); editing = sample }
 
     private func clear(_ sample: VolcaSample) {
-        player.stop()
+        stopPreview()
         do { try connection.stageSamples([.empty(slot: sample.id)], replacing: [sample.id: sample]) }
         catch { self.error = error.localizedDescription }
     }
@@ -280,13 +284,41 @@ struct SampleLibraryView: View {
     private func selectFirst() {
         guard selected == nil, selection != visible.first?.id else { return }
         selectionSetByView = true
-        player.stop()
+        stopPreview()
         selection = visible.first?.id
     }
 
     private func isPlaying(_ sample: VolcaSample) -> Bool {
-        player.playhead.state == .playing && player.playhead.target == .sample(sample.id)
+        if let starting { return starting == sample.id }
+        return player.playhead.state == .playing && player.playhead.target == .sample(sample.id)
     }
+
+    private func audition(_ sample: VolcaSample) { begin(sample) { player.playSample(sample) } }
+
+    private func toggle(_ sample: VolcaSample) {
+        if isPlaying(sample), starting == nil { player.toggleSample(sample) }
+        else { begin(sample) { player.toggleSample(sample) } }
+    }
+
+    /// Opening the Mac's audio output holds up the window for about a tenth of a
+    /// second, so the row and its speaker are drawn first and the sound starts a frame later.
+    private func begin(_ sample: VolcaSample, start: @escaping () -> Void) {
+        startTask?.cancel()
+        starting = sample.id
+        startTask = Task {
+            try? await Task.sleep(for: .milliseconds(20))
+            guard !Task.isCancelled else { return }
+            start()
+            starting = nil
+        }
+    }
+
+    private func stopPreview() {
+        startTask?.cancel()
+        starting = nil
+        player.stop()
+    }
+
     private var selectedTarget: PreviewTarget? { selected.map { .sample($0.id) } }
     private var currentPreview: PreviewPlayhead? {
         guard let selectedTarget, player.playhead.target == selectedTarget else { return nil }
