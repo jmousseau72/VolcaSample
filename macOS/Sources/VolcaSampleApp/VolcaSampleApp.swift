@@ -168,6 +168,8 @@ struct VolcaSampleApp: App {
                 Button("Cancel Library Read") { connection.cancelRead() }
                     .disabled(connection.readProgress == nil)
                 Divider()
+                Toggle("Sync Tempo to Volca", isOn: $connection.syncsTempo)
+                Divider()
                 Button("Refresh MIDI Ports") { connection.refresh() }
                     .keyboardShortcut("r", modifiers: .command)
                 Button("Check Connection") { connection.checkConnection() }

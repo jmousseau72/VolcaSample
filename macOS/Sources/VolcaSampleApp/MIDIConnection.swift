@@ -11,9 +11,9 @@ final class MIDIConnection: ObservableObject {
         case starting, waiting, incomplete, ambiguous, ready, checking, connected(UInt8), failed(String)
     }
 
-    @Published private(set) var state: State = .starting
+    @Published private(set) var state: State = .starting { didSet { updateClock() } }
     @Published private(set) var endpoints: [MIDIEndpoint] = []
-    @Published private(set) var ports: VolcaPorts?
+    @Published private(set) var ports: VolcaPorts? { didSet { updateClock() } }
     @Published private(set) var activity: [Activity] = []
 
     struct Activity: Identifiable {
@@ -37,7 +37,10 @@ final class MIDIConnection: ObservableObject {
     }
 
     @Published private(set) var isBusy = false {
-        didSet { if oldValue, !isBusy { openWaitingLibrary() } }
+        didSet {
+            updateClock()
+            if oldValue, !isBusy { openWaitingLibrary() }
+        }
     }
     /// A library double-clicked while the app was starting and still finding the Volca.
     private var waitingLibrary: URL?
@@ -50,7 +53,15 @@ final class MIDIConnection: ObservableObject {
     @Published private(set) var transferProgress: SampleTransferProgress?
     @Published private(set) var transferMessage: String?
     @Published private(set) var transferFailed = false
-    @Published private(set) var isTransmittingSysEx = false
+    @Published private(set) var isTransmittingSysEx = false { didSet { updateClock() } }
+    /// Whether the Volca follows the app's tempo.
+    @Published var syncsTempo = UserDefaults.standard.bool(forKey: "syncVolcaTempo") {
+        didSet {
+            UserDefaults.standard.set(syncsTempo, forKey: "syncVolcaTempo")
+            updateClock()
+        }
+    }
+    private let clock = MIDIClock()
     @Published private(set) var libraryFileURL: URL? {
         didSet { if let libraryFileURL { RecentLibraries.add(libraryFileURL) } }
     }
@@ -111,6 +122,18 @@ final class MIDIConnection: ObservableObject {
         if input != 0 { MIDIPortDispose(input) }
         if output != 0 { MIDIPortDispose(output) }
         if client != 0 { MIDIClientDispose(client) }
+    }
+
+    func setClockTempo(_ tempo: Int) { clock.setTempo(tempo) }
+
+    /// The clock rests during every exchange with the Volca, so it never mixes with one.
+    var isSendingClock: Bool {
+        guard syncsTempo, ports != nil, !isBusy, !isTransmittingSysEx, case .connected = state else { return false }
+        return true
+    }
+
+    private func updateClock() {
+        if isSendingClock, let ports { clock.start(from: output, to: ports.output.id) } else { clock.stop() }
     }
 
     private var idle: Bool { !isBusy && !isTransmittingSysEx && fileOperation == nil }

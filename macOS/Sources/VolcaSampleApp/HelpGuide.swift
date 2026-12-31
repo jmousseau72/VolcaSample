@@ -106,7 +106,7 @@ struct HelpTopic: Identifiable {
                 Entry("Motion", "Plays knob movements stored in the pattern. They replace the value you set wherever they were recorded."),
             ]),
             Group("Play and create", [
-                Entry("Tempo", "Click the BPM to type a tempo from 40 to 240. Song uses the same tempo. The Volca does not store it with a pattern."),
+                Entry("Tempo", "Click the BPM to type a tempo from 40 to 240. Song uses the same tempo. The Volca does not store it with a pattern, but it can follow it: see Volca transfers, Tempo sync."),
                 Entry("Loop", "Repeats the pattern until you stop it. Select another pattern while it plays and that one starts, from its first step, when the playing one reaches its end. Until then its number is marked next. With Loop off, selecting another pattern stops playback."),
                 Entry("New Pattern…", "In the File menu. Starts an empty pattern in the slot you choose, with a name, a length and ten samples."),
                 Entry("Copy and paste", "⌘C copies the selected pattern. Select another pad and press ⌘V to replace that pattern with the copy: its name, steps, hits, samples, sound settings and recorded motion. Both are also in the Edit menu and when you right-click a pad. In a text field they copy and paste text as usual."),
@@ -242,6 +242,12 @@ struct HelpTopic: Identifiable {
                 Entry("Check the slots", "Sending replaces what is in the listed slots on the Volca. A slot that is empty in your library is erased there. The list is shown before you confirm."),
                 Entry("Stop after current write", "Finishes and checks the current item, then stops. Items already sent stay on the Volca."),
                 Entry("Discard…", "Puts staged items back to how they were last received or checked."),
+            ]),
+            Group("Tempo sync", [
+                Entry("Turn it on", "Choose Sync tempo in Device, or Device → Sync Tempo to Volca. The Volca then runs at the tempo set in Patterns and Song, and follows as you change it."),
+                Entry("Play and stop", "Stay on the Volca. The app sends only the tempo and never starts or stops its sequencer."),
+                Entry("On the Volca", "Its MIDI Clock Src setting must be Auto (CL.At), which is how it comes. It is step 6 of the global settings in KORG's manual."),
+                Entry("When it rests", "While you receive, compare or send, and when the Volca is not connected."),
             ]),
             Group("Timing", [
                 Entry("Long samples", "Every second of audio takes about two seconds to send, and a moment more to check."),

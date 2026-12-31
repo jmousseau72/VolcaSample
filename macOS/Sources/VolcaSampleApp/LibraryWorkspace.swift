@@ -22,6 +22,7 @@ struct LibraryWorkspace: View {
             if case .active = phase, connection.library != nil, workspace.section != .device { player.prepare() }
         }
         .onChange(of: workspace.section) { _, _ in player.stop() }
+        .onChange(of: player.tempo, initial: true) { _, tempo in connection.setClockTempo(tempo) }
         // Patterns and Song share one tempo.
         .onChange(of: player.tempo) { _, tempo in song.followTempo(tempo) }
         .onChange(of: song.song.tempo, initial: true) { _, tempo in if player.tempo != tempo { player.tempo = tempo } }
@@ -58,7 +59,7 @@ struct LibraryWorkspace: View {
     private var screen: some View {
         switch workspace.section {
         case .device:
-            DeviceView(connection: connection)
+            DeviceView(connection: connection, tempo: player.tempo)
         case .samples:
             if let library = connection.library { SampleLibraryView(connection: connection, player: player, shownLibrary: library, workspace: workspace) }
             else { emptyLibrary }

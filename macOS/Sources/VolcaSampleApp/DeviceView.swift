@@ -3,6 +3,7 @@ import VolcaCore
 
 struct DeviceView: View {
     @ObservedObject var connection: MIDIConnection
+    let tempo: Int
     @AppStorage("showActivity") private var showActivity = true
 
     private var isConnected: Bool { if case .connected = connection.state { return true }; return false }
@@ -35,6 +36,9 @@ struct DeviceView: View {
                 .keyboardShortcut(.return, modifiers: [])
                 .help("Look for the Volca's MIDI ports and identify it again")
                 .padding(.top, advice == nil ? Theme.Space.x28 : Theme.Space.x20)
+            PillToggle(title: "Sync tempo", isOn: $connection.syncsTempo)
+                .help("Make the Volca follow the tempo set in Patterns and Song")
+                .padding(.top, Theme.Space.x12)
         } right: {
             header("MIDI ports") {
                 Text("\(count(.input, "input")) · \(count(.output, "output"))").help(portList)
@@ -42,6 +46,7 @@ struct DeviceView: View {
             lane("Input", value: connection.ports?.input.name ?? names(.input))
             lane("Output", value: connection.ports?.output.name ?? names(.output))
             lane("Channel", value: channel)
+            lane("Tempo sync", value: clock)
             Button { showActivity.toggle() } label: { ActivityHeader(isExpanded: showActivity) }
                 .buttonStyle(.plain)
                 .focusEffectDisabled()
@@ -72,6 +77,12 @@ struct DeviceView: View {
     private var channel: String {
         if case .connected(let channel) = connection.state { return String(Int(channel) + 1) }
         return "Not set"
+    }
+
+    private var clock: String {
+        guard connection.syncsTempo else { return "Off" }
+        if connection.isSendingClock { return "\(tempo) BPM" }
+        return isConnected ? "Paused during the transfer" : "Waiting for the Volca"
     }
 
     private func ports(_ direction: MIDIEndpoint.Direction) -> [MIDIEndpoint] {
