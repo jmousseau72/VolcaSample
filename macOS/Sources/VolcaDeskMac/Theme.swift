@@ -21,7 +21,7 @@ enum Theme {
     static let line = Token(dark: 0x343230, light: 0xd7d3d2, onyx: 0x272625, contrastDark: 0x7d7978, contrastLight: 0x8e8a89, contrastOnyx: 0x7d7978)
     /// Unselected pattern pads.
     static let fill = Token(dark: 0x2f2d2b, light: 0xe2dfde, onyx: 0x1c1b1a)
-    /// Off-step dots.
+    /// Off-step dots, and the waveforms in the sample list.
     static let dot = Token(dark: 0x4a4745, light: 0xc9c5c4, onyx: 0x413f3d, contrastDark: 0x8e8a89, contrastLight: 0x7d7978, contrastOnyx: 0x8e8a89)
     /// The one live thing on a screen. Never buttons, focus or status.
     /// Follows the chosen dot color.
@@ -70,8 +70,9 @@ enum Theme {
 
     /// Sizes the spec gives for particular parts of the window.
     enum Layout {
-        static let windowMinimum = CGSize(width: 900, height: 600)
-        static let windowDefault = CGSize(width: 1120, height: 640)
+        /// Wide enough for the song grid, the widest thing in the window: 16 cells beside the left column.
+        static let windowMinimum = CGSize(width: side * 2 + leftColumn + Space.x48 + songRow + songCellMinimum * 16, height: 660)
+        static let windowDefault = CGSize(width: windowMinimum.width, height: 660)
         /// The system title bar, which the content extends under.
         static let titleBar: CGFloat = 52
         static let side: CGFloat = 40
@@ -87,6 +88,11 @@ enum Theme {
         static let headerRow: CGFloat = 28
         static let playButton: CGFloat = 44
         static let playGlyph: CGFloat = 16
+        /// Previous, stop and next beside the play button.
+        static let transportButton: CGFloat = 28
+        static let transportGlyph: CGFloat = 11
+        /// The dice beside the Song label.
+        static let titleGlyph: CGFloat = 9
         /// The icon beside a section name in the top row.
         static let sectionIcon: CGFloat = 13
         /// The drawn Volca beside Device, sized to match the symbols.
@@ -95,21 +101,27 @@ enum Theme {
         static let speakerIcon: CGFloat = 11
         static let pill: CGFloat = 28
         static let primaryPill: CGFloat = 32
+        /// The controls of a compact popover, which sets a small control size.
+        static let smallPill: CGFloat = 18
+        static let smallPrimaryPill: CGFloat = 22
+        static let smallSlider: CGFloat = 18
         static let deviceLane: CGFloat = 48
         static let target: CGFloat = 24
         static let statusRing: CGFloat = 7
         static let progress: CGFloat = 160
         /// Slot number before a name in a lane.
         static let slotNumber: CGFloat = 32
-        static let partName: CGFloat = 160
+        static let partName: CGFloat = 188
+        static let partNumber: CGFloat = 24
         static let stepCell: CGFloat = 36
         static let hitDot: CGFloat = 20
         static let beatDot: CGFloat = 6
         static let offDot: CGFloat = 4
         static let pad: CGFloat = 49
         static let sliderThumb: CGFloat = 12
-        static let partPopover: CGFloat = 600
-        static let partSearch: CGFloat = 144
+        static let smallSliderThumb: CGFloat = 8
+        static let partPopover: CGFloat = 380
+        static let partSearch: CGFloat = 128
         static let levelsPopover: CGFloat = 330
         static let levelLabel: CGFloat = 48
         static let levelReadout: CGFloat = 36
@@ -118,12 +130,22 @@ enum Theme {
         static let sampleLane: CGFloat = 34
         static let sampleName: CGFloat = 200
         static let sampleReadout: CGFloat = 72
-        static let selectedDurationDot: CGFloat = 12
+        /// The waveform behind a duration line.
+        static let laneWaveform: CGFloat = 26
         static let durationDot: CGFloat = 6
-        static let songLane: CGFloat = 40
-        static let songName: CGFloat = 200
-        static let songRepeats: CGFloat = 104
-        static let songTime: CGFloat = 48
+        /// The section number before each row of the song grid.
+        static let songRow: CGFloat = 28
+        static let songDot: CGFloat = 23
+        /// How far the dot of the playing section draws in, for the ring and a gap.
+        static let lapInset: CGFloat = 3
+        /// The part of the ring that is lit.
+        static let lapLength = 0.3
+        /// The narrowest song cell with room for the dot, two-digit repeats and the line on one line.
+        /// The minimum window width follows from it.
+        static let songCellMinimum: CGFloat = 56
+        /// The width of one character in the step type role.
+        static let stepCharacter: CGFloat = 6.6
+        static let songDetail: CGFloat = 36
         static let helpWindow = CGSize(width: 860, height: 640)
         static let helpMinimum = CGSize(width: 680, height: 420)
         static let helpTopics: CGFloat = 180
@@ -153,6 +175,10 @@ enum Theme {
 
     enum Opacity {
         static let pressed = 0.8
+        /// A control that has no effect right now.
+        static let unused = 0.35
+        /// Keeps the duration line visible on the waveform.
+        static let playingWaveform = 0.5
     }
 
     enum Stroke {
@@ -166,12 +192,15 @@ enum Theme {
 
     struct TypeRole {
         let font: Font
+        /// The same font for AppKit text.
+        let platformFont: NSFont
         let kerning: CGFloat
         let lineSpacing: CGFloat
 
         fileprivate init(_ face: Face, size: CGFloat, line: CGFloat, weight: CGFloat, tracking: CGFloat = 0) {
             let base = face.font(size: size, weight: weight)
             font = Font(base)
+            platformFont = base
             kerning = tracking * size
             lineSpacing = max(0, line - (base.ascender - base.descender + base.leading))
         }
@@ -185,6 +214,8 @@ enum Theme {
         /// Primary buttons and headings. Never for selection, which changes only the color.
         static let bodyStrong = TypeRole(.inter, size: 13, line: 20, weight: 600)
         static let small = TypeRole(.inter, size: 12, line: 16, weight: 400)
+        /// The pills of a compact popover.
+        static let pill = TypeRole(.inter, size: 11, line: 14, weight: 400)
         /// The one primary action set in small text.
         static let smallStrong = TypeRole(.inter, size: 12, line: 16, weight: 600)
         static let readout = TypeRole(.jetBrainsMono, size: 12, line: 16, weight: 500)

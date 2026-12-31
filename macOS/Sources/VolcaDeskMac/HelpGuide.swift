@@ -52,10 +52,12 @@ struct HelpTopic: Identifiable {
                 Entry("2. Receive", "Choose Receive in the top row, or press ⌘D. The names and patterns arrive first, then the audio of each sample."),
                 Entry("3. Keep a backup", "When everything has arrived, choose Save Library As… in the File menu. Do this before you change anything."),
                 Entry("4. Edit", "Work in Samples, Patterns and Song. Nothing you do there reaches the Volca on its own."),
-                Entry("5. Send", "Choose Send in Samples or in Patterns, check the listed slots and confirm. Each one is read back and compared."),
+                Entry("5. Send", "Choose Send on any screen, check the listed samples and patterns and confirm. Each one is read back and compared."),
             ]),
             Group("Without a Volca", [
+                Entry("New library", "File → New Library starts with 200 empty sample slots and 16 blank patterns. Parts 1–10 use slots 000–009, so the first ten samples you add are ready to play."),
                 Entry("Open a library", "Choose File → Open Library… and pick a .vlcspllib file. Everything except Receive, Compare and Send works."),
+                Entry("Close Library", "In the File menu. Goes back to the first screen, and asks first if you have unsaved changes. The Volca and an open song stay as they are."),
             ]),
             Group("Words used in this guide", [
                 Entry("Library", "All 200 sample slots and 16 patterns, held in memory while you work and saved as one file."),
@@ -65,15 +67,16 @@ struct HelpTopic: Identifiable {
                 Entry("Staged", "Changed in the library but not yet sent to the Volca."),
             ]),
         ]),
-        HelpTopic("Samples", "The list shows each sample with a line as long as its sound. The selected one is on the left with its waveform.", [
+        HelpTopic("Samples", "The list shows each sample with its waveform on a line as long as its sound. It lights up while the sample plays. The selected sample is on the left with a larger waveform.", [
             Group("Find and listen", [
-                Entry("Audition", "Click a sample to hear it. Turn this off with View → Audition on Select. Space plays and pauses."),
+                Entry("Audition", "Click a sample to hear it, and click it again to hear it again. Turn this off with View → Audition on Select; a double-click then plays it. Space plays and pauses."),
                 Entry("Search", "Type part of a name or a slot number above the list."),
                 Entry("Empty slots", "View → Show Empty Slots lists them too, so you can choose exactly where a sound goes."),
             ]),
             Group("Add sounds", [
-                Entry("Import audio", "Choose one or more files, or drop them on the list. They fill the free slots in order. WAV, AIFF, FLAC, MP3 and M4A all work."),
-                Entry("Replace", "Puts a new file in the selected slot. Patterns that use the slot play the new sound."),
+                Entry("Import audio", "Choose one or more files, or drop them on the list. They fill the free slots in order. A single file must be dropped beside the samples, not on one: on the row with the search field, or in the left column. WAV, AIFF, FLAC, MP3 and M4A all work."),
+                Entry("Replace", "Puts a new file in the selected slot. You can also drop one file on a sample in the list. Patterns that use the slot play the new sound."),
+                Entry("Discard Slot Change", "In the context menu of a changed sample. Takes back an import, a replacement or an edit that you have not sent."),
                 Entry("Conversion", "Every file becomes 31,250 Hz, 16-bit mono, the Volca's own format. Your original files are not changed."),
                 Entry("Space", "The Volca holds about 130 seconds of audio. An import that does not fit is refused as a whole."),
             ]),
@@ -84,7 +87,7 @@ struct HelpTopic: Identifiable {
                 Entry("Clear Slot", "In the sample's context menu. The slot becomes empty in the library, and on the Volca once you send it."),
             ]),
         ]),
-        HelpTopic("Patterns", "Ten parts across, sixteen steps along. The pad at the bottom left chooses one of the 16 patterns.", [
+        HelpTopic("Patterns", "Ten parts from top to bottom, sixteen steps from left to right. The pads at the bottom left choose one of the 16 patterns.", [
             Group("Steps", [
                 Entry("Add a hit", "Click a dot to add or remove a hit."),
                 Entry("Skip a step", "Click a step number. The step is left out for every part, which makes the pattern shorter. Its hits are kept."),
@@ -92,9 +95,12 @@ struct HelpTopic: Identifiable {
                 Entry("With the keyboard", "Press Tab to reach the steps, use the arrow keys to move and Space to change a hit."),
             ]),
             Group("Parts", [
-                Entry("Edit a part", "Click its name to choose its sample and set level, pan, speed, envelopes, start, length, hi cut and trigger delay."),
+                Entry("Row numbers", "Each row is one of the Volca's ten parts, numbered 1 to 10. Point at a name to see which sample slot it uses."),
+                Entry("Hear a sample", "Click a part's name. A speaker shows while it plays, and a pattern that is playing stops."),
+                Entry("Edit a part", "Click the sliders after its name to choose its sample and set level, pan, speed, envelopes, start, length, hi cut and trigger delay."),
                 Entry("Mute", "In the part editor, or in the context menu of the part's name."),
-                Entry("Loop, Reverse, Reverb", "Switches in the part editor. How much reverb you hear is set under Preview Levels… in the Playback menu."),
+                Entry("Loop, Reverse, Reverb", "Switches in the part editor, sent to the Volca with the pattern."),
+                Entry("Reverb amount", "In the part editor, dimmed while Reverb is off. One amount for all parts, used in playback and WAV exports. The Volca keeps its own, so set it there too."),
                 Entry("Motion", "Plays knob movements stored in the pattern. They replace the value you set wherever they were recorded."),
             ]),
             Group("Play and create", [
@@ -154,25 +160,42 @@ struct HelpTopic: Identifiable {
             ]),
         ]),
         HelpTopic("Song", "Chains patterns into a full arrangement. Songs belong to VolcaDesk and are not sent to the Volca.", [
+            Group("Read the grid", [
+                Entry("Dots", "Each dot is a section, and the number in it is its pattern. The song runs left to right, 16 sections to a row."),
+                Entry("×2, ×3…", "How often the section plays in a row."),
+                Entry("Colored dot and line", "Where the song is. It follows playback, and it marks the section you edit. The line leads to the cursor, where the next pattern goes. Its name and repeats are on the left."),
+                Entry("Moving ring", "Runs around the dot while the song plays, once for each pass of the pattern. A section with ×4 takes four laps. It holds its place when you pause."),
+                Entry("Thin rings", "Other sections with the same pattern. They are hidden while the song plays."),
+            ]),
             Group("Build a song", [
-                Entry("Add a pattern", "Click a pad at the bottom left. The pattern is added after the selected section."),
-                Entry("Repeats", "Use − and + to play a section up to 64 times in a row. The left and right arrow keys do the same."),
-                Entry("Reorder", "Drag a section onto another to put it there. ⌥↑ and ⌥↓ move the selected one."),
+                Entry("Add a pattern", "Click a pad at the bottom left. The pattern goes in at the cursor, after the selected section. A song holds up to 256 sections."),
+                Entry("Type numbers", "Press 2 to 9 to add that pattern. For the others type two digits, such as 01 or 12. 1 and Return also adds pattern 1. A song can be typed in like a phone number."),
+                Entry("Repeats", "Use − and + on the left, or the same keys, to play a section up to 64 times in a row."),
+                Entry("Reorder", "Drag a section onto another to put it there. ⌥← and ⌥→ move the selected one."),
                 Entry("Duplicate, Remove", "Act on the selected section. Delete also removes it."),
                 Entry("Change Pattern", "In a section's context menu. Swaps the pattern and keeps the place and repeats."),
+                Entry("While it plays", "Edits go to the section that is playing. Patterns you add go after it, in the order you add them. Pause first if you need time."),
                 Entry("Undo", "⌘Z and ⇧⌘Z step through every change to the song."),
             ]),
             Group("Listen", [
-                Entry("Play", "The round button or Space plays from the top. The upright line shows where you are."),
+                Entry("Play", "The round button or Space plays from the selected section. While playing it pauses, and pressing it again continues from the same place."),
+                Entry("Stop", "The small square. Press it once to stop; Play then starts from the section you stopped in. Press it again to go back to the first section. ⌘. also stops."),
+                Entry("Previous, Next", "The small arrows beside Stop go one section back or forward, and from one end of the song to the other. The song keeps playing or stays paused."),
+                Entry("Jump", "Select another section while the song plays and playback moves there. If it is paused, it stays paused at the new place. Home goes back to the top."),
                 Entry("Play from Here", "Double-click a section, or use its context menu."),
                 Entry("Tempo", "Each song has its own tempo, separate from the one in Patterns."),
-                Entry("Loop", "Starts again at the top when the song ends."),
+                Entry("Loop", "Starts again at the top when the song ends. Without it, the song stops and goes back to the first section."),
             ]),
             Group("How patterns join", [
                 Entry("Shared patterns", "A section points to a pattern slot. Edit the pattern and every section that uses it changes."),
                 Entry("Length", "Skipped steps are left out, so a 12-step pattern takes 12 steps of the song."),
                 Entry("Ringing sounds", "A sound rings into the next section if its part keeps the same sample there. Otherwise it stops at the join."),
                 Entry("Silence", "Use an empty pattern for a rest. A pattern with every step skipped counts as 16 silent steps."),
+            ]),
+            Group("Name", [
+                Entry("Type a name", "Click the big name and type up to 48 characters. Return keeps it and Esc puts the old one back. Rename does the same."),
+                Entry("Random name", "New songs get one. The dice beside Song picks another, and Undo brings the last one back."),
+                Entry("Where it is used", "The name is suggested for the song file and used in the names of exported files."),
             ]),
             Group("Song files", [
                 Entry("Save Song", "⌥⌘S saves the order, repeats, tempo and name as a .vdsong file. Save Library is separate."),
@@ -193,6 +216,7 @@ struct HelpTopic: Identifiable {
             ]),
             Group("Sample and library", [
                 Entry("Export Sample", "Preview applies level and speed. Source PCM is the exact audio in the slot."),
+                Entry("Full Backup…", "In the File menu. A dated folder with the library, the open song, the saved songs next to your library or open song, and WAV and MIDI copies. To restore, open the library and songs from it. Nothing goes to the Volca."),
                 Entry("Batch exports", "Every sample and pattern as WAV, or every pattern as MIDI, in one new folder."),
             ]),
             Group("Good to know", [
@@ -207,9 +231,9 @@ struct HelpTopic: Identifiable {
         HelpTopic("Volca transfers", "Receive, Compare and Send are in the top row. Keep the Volca's sequencer stopped, and its power and USB connected.", [
             Group("Transfers", [
                 Entry("Receive", "Downloads everything and replaces the library you are working on. You are asked first if it has unsaved changes."),
-                Entry("Compare", "For a library opened from a file. Reads the Volca and stages what is different, without changing your library."),
-                Entry("Send", "In Samples it sends samples, in Patterns it sends patterns. Send new samples before the patterns that use them."),
-                Entry("Check the slots", "Sending replaces what is in the listed slots on the Volca. The list is shown before you confirm."),
+                Entry("Compare", "For a new library or one opened from a file. Reads the Volca and stages what is different, without changing your library."),
+                Entry("Send", "The same on every screen. Sends all changed samples, then all changed patterns. Songs stay on your Mac."),
+                Entry("Check the slots", "Sending replaces what is in the listed slots on the Volca. A slot that is empty in your library is erased there. The list is shown before you confirm."),
                 Entry("Stop after current write", "Finishes and checks the current item, then stops. Items already sent stay on the Volca."),
                 Entry("Discard…", "Puts staged items back to how they were last received or checked."),
             ]),
@@ -246,22 +270,26 @@ struct HelpTopic: Identifiable {
             ]),
             Group("In Patterns, on the steps", [
                 Entry("Arrow keys", "Move between steps, parts and step numbers"),
-                Entry("Space", "Change the hit, skip the step or open the part"),
+                Entry("Space", "Change the hit, skip the step or hear the part's sample"),
+                Entry("Return", "Edit the part, with the cursor on its name"),
             ]),
             Group("In Song", [
-                Entry("↑   ↓", "Previous or next section"),
-                Entry("←   →", "Fewer or more repeats"),
-                Entry("⌥↑   ⌥↓", "Move the section"),
+                Entry("←   →", "Previous or next section"),
+                Entry("↑   ↓", "One row up or down"),
+                Entry("Home   End", "First or last section"),
+                Entry("0 to 9", "Add a pattern by number"),
+                Entry("−   +", "Fewer or more repeats"),
+                Entry("⌥ with an arrow key", "Move the section"),
                 Entry("Delete", "Remove the section"),
             ]),
         ]),
         HelpTopic("Appearance", "In the Appearance menu and in Settings.", [
             Group("Options", [
                 Entry("Appearance", "System follows your Mac. Light, Dark and Onyx stay as chosen. Onyx is nearly black."),
-                Entry("Dot color", "The color of hits, of the selected line in Samples and Song, and of the trim handles."),
+                Entry("Dot color", "The color of hits, of the selected sample's line, of the waveform that is playing, of the current section in Song and of the trim handles."),
             ]),
         ]),
-        HelpTopic("Troubleshooting", "Device shows the MIDI ports and a log of what happened, newest first.", [
+        HelpTopic("Troubleshooting", "Device shows the MIDI ports and a log of what happened, newest first. Click Activity to hide or show the log.", [
             Group("Connection", [
                 Entry("Volca not found", "Check that the USB cable carries data, then choose Look again in Device. Try a port on the Mac itself instead of a hub."),
                 Entry("More than one Volca", "Connect only one, so the right ports can be used."),
@@ -269,7 +297,7 @@ struct HelpTopic: Identifiable {
                 Entry("Missing audio", "Some replies arrived incomplete. Choose Device → Retry Missing Audio. What you already have is kept."),
             ]),
             Group("Sending", [
-                Entry("Send is dimmed", "There is nothing staged, a transfer is running, or an opened library needs Compare first."),
+                Entry("Send is dimmed", "There is nothing staged, a transfer is running, the samples need more memory than the Volca has, or a new or opened library needs Compare first."),
                 Entry("Unverified", "A write may have started but could not be checked. Discard the item and receive again to see what the Volca has."),
             ]),
             Group("Sound", [

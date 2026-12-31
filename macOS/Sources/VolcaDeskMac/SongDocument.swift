@@ -5,13 +5,22 @@ import VolcaCore
 /// The working song: its file, selection and undo history.
 @MainActor
 final class SongDocument: ObservableObject {
-    @Published private(set) var song = VolcaSong()
+    @Published private(set) var song: VolcaSong
+    /// The name while it is being typed. Nil when nobody is typing.
+    @Published var nameDraft: String?
     @Published private(set) var fileURL: URL?
-    @Published var selection: VolcaSong.Section.ID?
+    /// The one marked section: where the song is, and where edits go.
+    @Published var selection: VolcaSong.Section.ID? {
+        didSet { if selection != oldValue { lastAdded = nil } }
+    }
+    /// True while a song plays or is paused. The marker then stays with the playback.
+    var isFollowingPlayback = false
+    /// The last pattern added while following, so that the next one goes after it.
+    private var lastAdded: VolcaSong.Section.ID?
     @Published var error: String?
     /// The patterns this song uses have other names in the open library.
     @Published var notice: String?
-    @Published private var saved = VolcaSong()
+    @Published private var saved: VolcaSong
     @Published private var undoStack: [VolcaSong] = []
     @Published private var redoStack: [VolcaSong] = []
     private var contents: VolcaSongFile.Contents?
@@ -23,6 +32,32 @@ final class SongDocument: ObservableObject {
     var canRedo: Bool { !redoStack.isEmpty }
     var canAdd: Bool { song.sections.count < VolcaSong.maximumSections }
     var selectedIndex: Int? { song.sections.firstIndex { $0.id == selection } }
+
+    init() {
+        let song = VolcaSong(name: SongName.random())
+        self.song = song
+        saved = song
+    }
+
+    // MARK: Name
+
+    /// Uses the typed name. An empty one leaves the name as it was.
+    func commitName() {
+        guard let draft = nameDraft?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        nameDraft = nil
+        if !draft.isEmpty { edit { $0.name = draft } }
+    }
+
+    func randomizeName() {
+        nameDraft = nil
+        edit { $0.name = SongName.random(replacing: $0.name) }
+    }
+
+    /// The song with any name still being typed.
+    func current() -> VolcaSong {
+        commitName()
+        return song
+    }
 
     // MARK: Editing
 
@@ -50,32 +85,41 @@ final class SongDocument: ObservableObject {
 
     private func restore(_ next: VolcaSong) {
         let index = selectedIndex ?? 0
+        nameDraft = nil
         song = next
         if selectedIndex == nil { select(index) }
     }
 
     /// Adds a pattern after the selected section, or at the end.
     func add(_ patternID: Int) {
-        insert(VolcaSong.Section(patternID: patternID))
+        let previous = song.sections.firstIndex { $0.id == lastAdded } ?? selectedIndex
+        insert(VolcaSong.Section(patternID: patternID), at: previous.map { $0 + 1 } ?? song.sections.count)
     }
 
     func duplicateSelection() {
-        guard let index = selectedIndex else { return }
-        let section = song.sections[index]
-        insert(VolcaSong.Section(patternID: section.patternID, repeats: section.repeats))
+        if let selection { duplicate(selection) }
     }
 
-    private func insert(_ section: VolcaSong.Section) {
+    func duplicate(_ id: VolcaSong.Section.ID) {
+        guard let index = song.sections.firstIndex(where: { $0.id == id }) else { return }
+        let section = song.sections[index]
+        insert(VolcaSong.Section(patternID: section.patternID, repeats: section.repeats), at: index + 1)
+    }
+
+    private func insert(_ section: VolcaSong.Section, at index: Int) {
         guard canAdd else { return }
-        let index = selectedIndex.map { $0 + 1 } ?? song.sections.count
         edit { $0.sections.insert(section, at: index) }
-        selection = section.id
+        if isFollowingPlayback { lastAdded = section.id } else { selection = section.id }
     }
 
     func removeSelection() {
-        guard let index = selectedIndex else { return }
+        if let selection { remove(selection) }
+    }
+
+    func remove(_ id: VolcaSong.Section.ID) {
+        guard let index = song.sections.firstIndex(where: { $0.id == id }) else { return }
         edit { $0.sections.remove(at: index) }
-        select(index)
+        if id == selection { select(index) }
     }
 
     func moveSelection(by change: Int) {
@@ -103,7 +147,7 @@ final class SongDocument: ObservableObject {
     func new(library: VolcaLibrary?) {
         Task {
             guard await confirmReplacement(action: "Create New Song", library: library) else { return }
-            replace(with: VolcaSong(), url: nil)
+            replace(with: VolcaSong(name: SongName.random(replacing: song.name)), url: nil)
         }
     }
 
@@ -132,6 +176,7 @@ final class SongDocument: ObservableObject {
     }
 
     private func replace(with next: VolcaSong, url: URL?) {
+        nameDraft = nil
         song = next
         saved = next
         fileURL = url
@@ -153,6 +198,7 @@ final class SongDocument: ObservableObject {
     @discardableResult
     func save(asNew: Bool = false, library: VolcaLibrary?) -> Bool {
         guard let library else { return false }
+        commitName()
         let url: URL
         if !asNew, let fileURL {
             url = fileURL
@@ -179,8 +225,29 @@ final class SongDocument: ObservableObject {
         }
     }
 
+    /// The open song as it is now, and the saved songs beside it or beside the library.
+    func backups(library: VolcaLibrary, libraryURL: URL?) throws -> [LibraryBackup.Song] {
+        let open = current()
+        var songs: [LibraryBackup.Song] = []
+        if !open.sections.isEmpty {
+            songs.append(.init(fileName: fileURL?.deletingPathExtension().lastPathComponent ?? open.displayName,
+                               data: try VolcaSongFile.encode(open, patterns: library.patterns), rendered: open))
+        }
+        let folders = Set([libraryURL, fileURL].compactMap { $0?.deletingLastPathComponent().standardizedFileURL })
+        for folder in folders.sorted(by: { $0.path < $1.path }) {
+            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+            for url in files.sorted(by: { $0.path < $1.path }) where url.pathExtension.lowercased() == VolcaSongFile.fileExtension {
+                if !open.sections.isEmpty, url.standardizedFileURL == fileURL?.standardizedFileURL { continue }
+                // Something else that only has the extension is not a song.
+                if let song = try? LibraryBackup.Song(contentsOf: url, patterns: library.patterns) { songs.append(song) }
+            }
+        }
+        return songs
+    }
+
     /// Asks about unsaved changes. True when it is fine to go on.
     func confirmReplacement(action: String, library: VolcaLibrary?) async -> Bool {
+        commitName()
         guard hasUnsavedChanges else { return true }
         let alert = NSAlert()
         alert.messageText = "Save changes to the song “\(song.displayName)”?"

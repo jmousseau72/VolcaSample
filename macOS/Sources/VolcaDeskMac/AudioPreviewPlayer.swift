@@ -8,6 +8,22 @@ import VolcaCore
 private final class LockedPreviewMixer: @unchecked Sendable {
     private let lock = NSLock()
     private var mixer = PreviewMixer()
+    private let clockLock = NSLock()
+    private var clock: (hostTime: UInt64, playhead: PreviewPlayhead)?
+
+    /// Where the sequence was at the start of the latest audio buffer, and when that buffer
+    /// is heard. It has its own lock, so that drawing never makes the audio skip a buffer.
+    var latestClock: (hostTime: UInt64, playhead: PreviewPlayhead)? {
+        clockLock.lock()
+        defer { clockLock.unlock() }
+        return clock
+    }
+
+    func resetClock() {
+        clockLock.lock()
+        clock = nil
+        clockLock.unlock()
+    }
 
     func change<T>(_ update: (inout PreviewMixer) throws -> T) rethrows -> T {
         lock.lock()
@@ -15,7 +31,7 @@ private final class LockedPreviewMixer: @unchecked Sendable {
         return try update(&mixer)
     }
 
-    func render(frameCount: AVAudioFrameCount, buffers: UnsafeMutablePointer<AudioBufferList>) -> Bool {
+    func render(frameCount: AVAudioFrameCount, hostTime: UInt64, buffers: UnsafeMutablePointer<AudioBufferList>) -> Bool {
         let outputs = UnsafeMutableAudioBufferListPointer(buffers)
         guard outputs.count == 2,
               let left = outputs[0].mData?.assumingMemoryBound(to: Float.self),
@@ -32,10 +48,15 @@ private final class LockedPreviewMixer: @unchecked Sendable {
             return false
         }
         defer { lock.unlock() }
-        guard mixer.playhead.state == .playing else {
+        let playhead = mixer.playhead
+        guard playhead.state == .playing else {
             left.update(repeating: 0, count: frames)
             right.update(repeating: 0, count: frames)
             return false
+        }
+        if clockLock.try() {
+            clock = (hostTime, playhead)
+            clockLock.unlock()
         }
         for index in 0..<frames {
             let (l, r) = mixer.renderFrame()
@@ -50,6 +71,8 @@ private final class LockedPreviewMixer: @unchecked Sendable {
 final class AudioPreviewPlayer: ObservableObject {
     @Published private(set) var playhead = PreviewPlayhead.idle
     @Published private(set) var error: String?
+    /// Counts the songs that played to their end, as opposed to being stopped.
+    @Published private(set) var finishedSongs = 0
     @Published var tempo = 120 {
         didSet {
             guard playhead.target != .song else { return }
@@ -79,8 +102,9 @@ final class AudioPreviewPlayer: ObservableObject {
     private var source: AVAudioSourceNode?
     private var timer: Timer?
     private var idleTimer: Timer?
-    /// How long the output stays open after a preview ends or pauses. Opening it
-    /// takes about a tenth of a second, which is heard as a late start.
+    private var lastUse = Date.distantPast
+    /// How long the output stays open after a preview or the last pointer movement.
+    /// Opening it takes about a tenth of a second, which is heard as a late start.
     private static let idleSeconds: TimeInterval = 30
     private var configurationObserver: NSObjectProtocol?
 
@@ -152,9 +176,25 @@ final class AudioPreviewPlayer: ObservableObject {
         } catch { fail(error.localizedDescription) }
     }
 
-    func toggleSong(_ song: VolcaSong, library: VolcaLibrary) {
+    /// Starts at the given section, or continues where the song was paused.
+    func toggleSong(_ song: VolcaSong, library: VolcaLibrary, from section: VolcaSong.Section.ID?) {
         if toggleCurrent(.song) { return }
-        playSong(song, library: library)
+        playSong(song, library: library, from: section)
+    }
+
+    /// Moves a playing or paused song to the start of a section. It stays playing or paused.
+    func moveSong(_ song: VolcaSong, library: VolcaLibrary, to section: VolcaSong.Section.ID) {
+        guard playhead.target == .song, playhead.state != .stopped else { return }
+        guard playhead.state == .paused else { playSong(song, library: library, from: section); return }
+        do {
+            let plan = try PatternPreviewPlan(song: song, patterns: library.patterns, samples: library.samples, startingAt: section)
+            mixer.change {
+                $0.selectPattern(plan)
+                $0.play()
+                $0.pause()
+            }
+            refreshPlayhead()
+        } catch { fail(error.localizedDescription) }
     }
 
     func updateSong(_ song: VolcaSong, library: VolcaLibrary) {
@@ -189,13 +229,23 @@ final class AudioPreviewPlayer: ObservableObject {
         error = nil
         mixer.change { $0.stop() }
         refreshPlayhead()
-        closeOutput()
+        waitForNextPreview()
+    }
+
+    /// Opens the output before it is needed, so that the next preview starts at once.
+    func prepare() {
+        lastUse = .now
+        guard !isOutputOpen else { return }
+        // A real problem with the output is reported when something is played.
+        guard (try? openOutput()) != nil else { return }
+        waitForNextPreview()
     }
 
     private func start() {
         error = nil
         do {
             try openOutput()
+            mixer.resetClock()
             guard mixer.change({ $0.play() }) else { return }
             idleTimer?.invalidate()
             idleTimer = nil
@@ -215,8 +265,8 @@ final class AudioPreviewPlayer: ObservableObject {
         let engine = AVAudioEngine()
         let format = AVAudioFormat(standardFormatWithSampleRate: Double(PreviewMixer.sampleRate), channels: 2)!
         let mixer = self.mixer
-        let source = AVAudioSourceNode(format: format) { isSilence, _, frames, output in
-            let rendered = mixer.render(frameCount: frames, buffers: output)
+        let source = AVAudioSourceNode(format: format) { isSilence, time, frames, output in
+            let rendered = mixer.render(frameCount: frames, hostTime: time.pointee.mHostTime, buffers: output)
             isSilence.pointee = ObjCBool(!rendered)
             return noErr
         }
@@ -238,32 +288,53 @@ final class AudioPreviewPlayer: ObservableObject {
         }
     }
 
+    /// How far the sequence has come at a moment in time, from 0 to 1. The audio moves on a
+    /// buffer at a time, so the position between buffers is worked out from the clock.
+    func sequenceFraction(at date: Date) -> Double {
+        guard playhead.state == .playing, let clock = mixer.latestClock,
+              clock.playhead.target == playhead.target, clock.playhead.duration > 0 else { return playhead.fraction }
+        let now = ProcessInfo.processInfo.systemUptime + date.timeIntervalSinceNow
+        let sinceBuffer = max(-0.1, min(0.1, now - AVAudioTime.seconds(forHostTime: clock.hostTime)))
+        let fraction = max(0, (clock.playhead.elapsed + sinceBuffer) / clock.playhead.duration)
+        return (playhead.target == .song ? loopSong : loopPattern) ? fraction.truncatingRemainder(dividingBy: 1) : min(1, fraction)
+    }
+
     private func refreshPlayhead(stepChangesOnly: Bool = false) {
         let next = mixer.change { $0.playhead }
-        // The pattern grid shows the current step. Redrawing its buttons, table
-        // and typography for every fractional playhead tick is unnecessary.
+        // Redrawing a whole screen for every tick is unnecessary. Song shows the time
+        // at each step, and the pattern playhead moves by itself, using the audio clock.
         if stepChangesOnly, next.step != nil, next.songPosition == playhead.songPosition,
            next.target == playhead.target, next.state == playhead.state,
-           next.step == playhead.step, next.duration == playhead.duration {
+           next.step == playhead.step || (next.target != .song && playhead.step != nil), next.duration == playhead.duration {
             return
         }
         if next != playhead { playhead = next }
     }
 
     private func tick() {
+        let wasPlayingSong = playhead.target == .song && playhead.state == .playing
         refreshPlayhead(stepChangesOnly: true)
+        if wasPlayingSong, playhead.state == .stopped { finishedSongs += 1 }
         if playhead.state != .playing { waitForNextPreview() }
     }
 
-    /// Keeps the silent output open for a while, then releases it. stop() releases it at once.
+    /// Keeps the silent output open for a while, then releases it.
     private func waitForNextPreview() {
         timer?.invalidate()
         timer = nil
-        guard idleTimer == nil else { return }
-        let idleTimer = Timer(timeInterval: Self.idleSeconds, repeats: false) { [weak self] _ in
+        lastUse = .now
+        closeWhenIdle(after: Self.idleSeconds)
+    }
+
+    private func closeWhenIdle(after seconds: TimeInterval) {
+        guard isOutputOpen, idleTimer == nil else { return }
+        let idleTimer = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in
             Task { @MainActor in
-                guard let self, self.playhead.state != .playing else { return }
-                self.closeOutput()
+                guard let self else { return }
+                self.idleTimer = nil
+                guard self.playhead.state != .playing else { return }
+                let remaining = Self.idleSeconds + self.lastUse.timeIntervalSinceNow
+                if remaining > 0 { self.closeWhenIdle(after: remaining) } else { self.closeOutput() }
             }
         }
         self.idleTimer = idleTimer
@@ -286,6 +357,7 @@ final class AudioPreviewPlayer: ObservableObject {
 
     private func fail(_ message: String) {
         stop()
+        closeOutput()
         error = message
     }
 }

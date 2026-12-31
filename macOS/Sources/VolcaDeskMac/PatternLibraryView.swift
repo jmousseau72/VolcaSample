@@ -5,10 +5,13 @@ import VolcaCore
 struct PatternLibraryView: View {
     @ObservedObject var connection: MIDIConnection
     @ObservedObject var player: AudioPreviewPlayer
+    /// Used for the last redraw while the library is being closed.
+    let shownLibrary: VolcaLibrary
     @ObservedObject var workspace: WorkspaceState
     private var selection: Int? { get { workspace.patternID } nonmutating set { workspace.patternID = newValue } }
     @State private var selectedPart = 0
     @State private var editedPart: Int?
+    @State private var auditionedPart: Int?
     @State private var editingTempo = false
     @FocusState private var lanesFocused: Bool
     @State private var nameEditor: VolcaPattern?
@@ -16,7 +19,7 @@ struct PatternLibraryView: View {
     @State private var midiImport: MIDIImportSelection?
     @State private var readingMIDI = false
     @State private var error: String?
-    private var library: VolcaLibrary { connection.library! }
+    private var library: VolcaLibrary { connection.library ?? shownLibrary }
     private var selected: VolcaPattern? { library.patterns.first { $0.id == selection } }
     private var canEdit: Bool { connection.canEditPatterns }
 
@@ -112,12 +115,15 @@ struct PatternLibraryView: View {
     private var rightColumn: some View {
         if let selected {
             PatternLanes(pattern: selected, samples: library.samples, editable: canEdit,
-                         currentStep: player.playhead.target == .pattern(selected.id) && player.playhead.state != .stopped ? player.playhead.step : nil,
+                         showsPlayhead: player.playhead.target == .pattern(selected.id) && player.playhead.state != .stopped && player.playhead.step != nil,
+                         isPlaying: isPlaying, loops: player.loopPattern, fraction: player.sequenceFraction,
+                         auditionedPart: isAuditioning ? auditionedPart : nil,
                          selectedPart: $selectedPart, editedPart: $editedPart, isFocused: $lanesFocused,
-                         toggleStep: { step in edit(selected) { try $0.setActiveStep(step, enabled: !selected.isStepActive(step)) } },
-                         toggleHit: { part, step in edit(selected) { try $0.setHit(part: part, step: step, enabled: !selected.tracks[part].hasHit(at: step)) } },
-                         toggleMute: { part in edit(selected) { try $0.setFlag(.enabled, part: part, enabled: !selected.tracks[part].enabled) } }) { part in
-                PatternPartEditor(pattern: selected, part: part, samples: library.samples) { pattern in
+                         toggleStep: { step in editSelected { try $0.setActiveStep(step, enabled: !$1.isStepActive(step)) } },
+                         toggleHit: { part, step in editSelected { try $0.setHit(part: part, step: step, enabled: !$1.tracks[part].hasHit(at: step)) } },
+                         toggleMute: { part in editSelected { try $0.setFlag(.enabled, part: part, enabled: !$1.tracks[part].enabled) } },
+                         audition: audition) { part in
+                PatternPartEditor(pattern: selected, part: part, samples: library.samples, player: player) { pattern in
                     try connection.stagePattern(pattern, replacing: selected, libraryDate: library.readAt)
                 }
             }
@@ -126,6 +132,18 @@ struct PatternLibraryView: View {
 
     private var isPlaying: Bool {
         selected.map { player.playhead.target == .pattern($0.id) && player.playhead.state == .playing } ?? false
+    }
+
+    private var isAuditioning: Bool {
+        guard player.playhead.state == .playing, case .sample = player.playhead.target else { return false }
+        return true
+    }
+
+    private func audition(_ part: Int) {
+        guard let selected else { return }
+        let sample = library.samples[selected.tracks[part].sampleIndex]
+        auditionedPart = part
+        if sample.hasAudio { player.playSample(sample) } else { NSSound.beep() }
     }
 
     private func meta(_ pattern: VolcaPattern) -> String {
@@ -160,6 +178,13 @@ struct PatternLibraryView: View {
         let destination = explicitDestination ?? initialized.first(where: { $0.id == selection }) ?? initialized.first ?? selected ?? snapshot.patterns.first
         guard let destination else { return }
         newPattern = NewPatternSelection(library: snapshot, destination: destination)
+    }
+
+    /// Edits the pattern as it is now. A lane is only redrawn when its own part changes,
+    /// so its actions must not hold on to the pattern they were made with.
+    private func editSelected(_ change: (inout PatternEdit, VolcaPattern) throws -> Void) {
+        guard let selected else { return }
+        edit(selected) { try change(&$0, selected) }
     }
 
     private func edit(_ pattern: VolcaPattern, change: (inout PatternEdit) throws -> Void) {

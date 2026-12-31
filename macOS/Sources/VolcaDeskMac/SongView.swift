@@ -1,30 +1,34 @@
 import SwiftUI
 import VolcaCore
 
-/// Patterns chained into a song: one lane per section, each drawn where it falls in the song.
+/// Patterns chained into a song: a numbered dot for each section, 16 to a row.
+/// The 16 rows hold the longest song there can be, so the grid never scrolls.
 struct SongView: View {
     @ObservedObject var connection: MIDIConnection
     @ObservedObject var player: AudioPreviewPlayer
+    /// Used for the last redraw while the library is being closed.
+    let shownLibrary: VolcaLibrary
     @ObservedObject var workspace: WorkspaceState
     @ObservedObject var document: SongDocument
     @State private var editingTempo = false
-    @State private var isRenaming = false
     @State private var dropTarget: VolcaSong.Section.ID?
-    @FocusState private var lanesFocused: Bool
+    /// The first digit of a pattern number being typed.
+    @State private var typedDigit = ""
+    @FocusState private var gridFocused: Bool
 
-    private var library: VolcaLibrary { connection.library! }
+    private var library: VolcaLibrary { connection.library ?? shownLibrary }
     private var song: VolcaSong { document.song }
     private var isCurrent: Bool { player.playhead.target == .song && player.playhead.state != .stopped }
     private var isPlaying: Bool { isCurrent && player.playhead.state == .playing }
     private var playingSection: UUID? { isCurrent ? player.playhead.songPosition?.sectionID : nil }
 
-    /// A section with its place in the song, in steps.
+    /// A section with its place in the song.
     private struct Placement: Identifiable {
         let index: Int
         let section: VolcaSong.Section
         let pattern: VolcaPattern
+        /// In steps from the start of the song.
         let start: Int
-        let length: Int
         var id: UUID { section.id }
     }
 
@@ -32,24 +36,28 @@ struct SongView: View {
         var start = 0
         return song.sections.enumerated().map { index, section in
             let pattern = library.patterns[section.patternID]
-            let length = VolcaSong.stepCount(of: pattern) * section.repeats
-            defer { start += length }
-            return Placement(index: index, section: section, pattern: pattern, start: start, length: length)
+            defer { start += VolcaSong.stepCount(of: pattern) * section.repeats }
+            return Placement(index: index, section: section, pattern: pattern, start: start)
         }
     }
 
     var body: some View {
         let placements = placements
-        let total = placements.last.map { $0.start + $0.length } ?? 0
-        TwoColumnScreen { leftColumn(total) } right: { rightColumn(placements, total: total) }
+        let total = song.sections.reduce(0) { $0 + VolcaSong.stepCount(of: library.patterns[$1.patternID]) * $1.repeats }
+        TwoColumnScreen { leftColumn(total) } right: { grid(placements, total: total) }
             .onAppear {
                 if document.selectedIndex == nil { document.select(0) }
-                Task { lanesFocused = true }
+                Task { gridFocused = true }
             }
+            .onChange(of: document.selection) { if !isPlaying { typedDigit = "" } }
+            // The marker is where the song is.
+            .onChange(of: playingSection) { _, id in
+                document.isFollowingPlayback = id != nil
+                if let id, song.sections.contains(where: { $0.id == id }) { document.selection = id }
+            }
+            .onChange(of: player.finishedSongs) { document.select(0) }
+            .onDisappear { document.isFollowingPlayback = false }
             .onChange(of: song) { _, song in player.updateSong(song, library: library) }
-            .sheet(isPresented: $isRenaming) {
-                SongNameEditor(name: song.name) { name in document.edit { $0.name = name } }
-            }
     }
 
     // MARK: Left column
@@ -58,23 +66,29 @@ struct SongView: View {
     private func leftColumn(_ total: Int) -> some View {
         let count = song.sections.count
         let length = clock(VolcaSong.seconds(steps: total, tempo: song.tempo))
-        ColumnHeader(caption: "Song", title: song.displayName,
-                     meta: "\(count) section\(count == 1 ? "" : "s") · " + (isCurrent ? "\(clock(player.playhead.elapsed)) / \(length)" : length))
-        HStack(spacing: Theme.Space.x12) {
-            RoundPlayButton(isPlaying: isPlaying, label: "Play song") { player.toggleSong(song, library: library) }
+        SongHeader(document: document,
+                   meta: "\(count) section\(count == 1 ? "" : "s") · " + (isCurrent ? "\(clock(player.playhead.elapsed)) / \(length)" : length),
+                   editingTempo: $editingTempo) { gridFocused = true }
+        HStack(spacing: Theme.Space.x8) {
+            RoundPlayButton(isPlaying: isPlaying, label: "Play song") { player.toggleSong(song, library: library, from: document.selection) }
                 .disabled(song.sections.isEmpty)
-                .keyboardShortcut(editingTempo ? nil : KeyboardShortcut(.space, modifiers: []))
+                .keyboardShortcut(editingTempo || document.nameDraft != nil ? nil : KeyboardShortcut(.space, modifiers: []))
                 .popover(isPresented: $workspace.showsPreviewLevels, arrowEdge: .trailing) { PreviewLevels(player: player) }
-            TempoReadout(tempo: Binding(get: { song.tempo }, set: { tempo in document.edit { $0.tempo = tempo } }), isEditing: $editingTempo)
+            HStack(spacing: 0) {
+                TransportButton(symbol: "stop.fill", label: isCurrent ? "Stop" : "Back to the first section", action: stop)
+                TransportButton(symbol: "backward.fill", label: "Previous section") { step(-1) }
+                TransportButton(symbol: "forward.fill", label: "Next section") { step(1) }
+            }
+            .disabled(song.sections.isEmpty)
             Spacer(minLength: 0)
             Button("Loop") { player.loopSong.toggle() }
                 .buttonStyle(PillButtonStyle(kind: player.loopSong ? .outline : .off))
                 .accessibilityValue(player.loopSong ? "On" : "Off")
                 .accessibilityAddTraits(.isToggle)
         }
-        .padding(.top, Theme.Space.x28)
+        .padding(.top, Theme.Space.x16)
         HStack(spacing: Theme.Space.x16) {
-            Button("Rename") { isRenaming = true }
+            Button("Rename") { document.nameDraft = song.name }
             Button("Duplicate", action: document.duplicateSelection)
                 .disabled(document.selectedIndex == nil || !document.canAdd)
                 .help("Repeat the selected section after itself")
@@ -83,11 +97,13 @@ struct SongView: View {
                 .help("Remove the selected section from the song")
         }
         .buttonStyle(TextButtonStyle())
-        .padding(.top, Theme.Space.x16)
-        Spacer(minLength: Theme.Space.x24)
-        Text("Add a pattern").themeText(Theme.Text.small).foregroundStyle(Theme.soft)
+        .padding(.top, Theme.Space.x12)
+        selectionDetail
+            .padding(.top, Theme.Space.x8)
+        Spacer(minLength: Theme.Space.x8)
+        Text(typedDigit.isEmpty ? "Add a pattern" : "Add pattern \(typedDigit)_").themeText(Theme.Text.small).foregroundStyle(Theme.soft)
             .padding(.bottom, Theme.Space.x8)
-        PatternPad(patterns: library.patterns, selection: nil, tooltip: { "Add \($0.displayName) after the selected section" },
+        PatternPad(patterns: library.patterns, selection: document.selectedIndex.map { song.sections[$0].patternID }, tooltip: { "Add \($0.displayName) after the selected section" },
                    hint: "Adds the pattern to the song", select: document.add, menu: { pattern in
                        Button("Add to Song") { document.add(pattern.id) }.disabled(!document.canAdd)
                        Button("Show in Patterns") { show(pattern) }
@@ -95,124 +111,164 @@ struct SongView: View {
                    .disabled(!document.canAdd)
     }
 
-    // MARK: Right column
-
-    private func rightColumn(_ placements: [Placement], total: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                Text("Section").accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                Text("Repeats").frame(width: Theme.Layout.songRepeats)
-                Text("Starts").frame(width: Theme.Layout.songTime, alignment: .trailing)
-            }
-            .themeText(Theme.Text.small).foregroundStyle(Theme.soft)
-            .frame(height: Theme.Layout.headerRow)
-            LaneRule()
-            if placements.isEmpty {
-                Text("Choose a pattern on the left to start the song. Each one you add becomes a section here.")
-                    .themeText(Theme.Text.body).foregroundStyle(Theme.muted)
-                    .padding(.top, Theme.Space.x16)
+    /// The selected section by name, with its repeats.
+    private var selectionDetail: some View {
+        HStack(spacing: 0) {
+            if let index = document.selectedIndex {
+                let section = song.sections[index]
+                Text(String(format: "%02d", section.patternID + 1)).themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
+                    .frame(width: Theme.Layout.slotNumber, alignment: .leading)
+                HoverText(library.patterns[section.patternID].displayName, role: Theme.Text.body, color: Theme.ink)
+                Spacer(minLength: Theme.Space.x8)
+                LaneStepper(label: "Repeats of section \(index + 1)",
+                            value: Binding(get: { section.repeats }, set: { setRepeats(section, $0) }), range: VolcaSong.Section.repeatRange) {
+                    Text("\(section.repeats)×").foregroundStyle(section.repeats == 1 ? Theme.soft : Theme.ink)
+                        .frame(width: Theme.Layout.target)
+                }
             } else {
-                lanes(placements, total: total)
+                Text("Click a pad or type its number").themeText(Theme.Text.body).foregroundStyle(Theme.muted)
+                Spacer(minLength: 0)
             }
         }
+        .frame(height: Theme.Layout.songDetail)
+        .overlay(alignment: .top) { LaneRule() }
+        .overlay(alignment: .bottom) { LaneRule() }
     }
 
-    private func lanes(_ placements: [Placement], total: Int) -> some View {
-        ScrollViewReader { proxy in
-            LaneScroll {
-                ForEach(placements) { placement in lane(placement, total: total).id(placement.id) }
+    // MARK: Grid
+
+    private func grid(_ placements: [Placement], total: Int) -> some View {
+        GeometryReader { geometry in
+            let cell = CGSize(width: max(0, geometry.size.width - Theme.Layout.songRow) / CGFloat(Self.columns),
+                              height: max(0, geometry.size.height - Theme.Layout.headerRow) / CGFloat(Self.rows))
+            let dot = Theme.Layout.songDot
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 0) {
+                    Color.clear.frame(width: Theme.Layout.songRow)
+                    ForEach(0..<Self.columns, id: \.self) { column in
+                        Text("\(column + 1)").frame(width: dot).frame(width: cell.width, alignment: .leading)
+                    }
+                }
+                .themeText(Theme.Text.step).foregroundStyle(Theme.soft)
+                .frame(height: Theme.Layout.headerRow)
+                .overlay(alignment: .bottom) { LaneRule() }
+                .accessibilityHidden(true)
+                ForEach(0..<Self.rows, id: \.self) { row in
+                    HStack(spacing: 0) {
+                        Text("\(row * Self.columns + 1)").themeText(Theme.Text.step).foregroundStyle(Theme.soft)
+                            .frame(width: Theme.Layout.songRow, alignment: .leading)
+                            .accessibilityHidden(true)
+                        ForEach(0..<Self.columns, id: \.self) { column in
+                            let index = row * Self.columns + column
+                            if index < placements.count { sectionCell(placements[index], size: cell, dot: dot, total: total) }
+                            else { EmptyCell(size: cell, dot: dot, hasCursor: placements.isEmpty && index == 0) }
+                        }
+                    }
+                    .frame(height: cell.height)
+                    .overlay(alignment: .bottom) { LaneRule() }
+                }
             }
-            .overlay(alignment: .topLeading) {
-                SongPlayhead(fraction: isCurrent ? player.playhead.fraction : nil, height: Theme.Layout.songLane * CGFloat(placements.count))
-            }
-            .background { laneKeys(count: placements.count) }
-            .onChange(of: document.selection) { _, id in if let id { proxy.scrollTo(id) } }
-            .onChange(of: playingSection) { _, id in if let id { proxy.scrollTo(id) } }
-            .accessibilityLabel("Sections")
         }
+        .background { gridKeys(count: placements.count) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sections")
     }
 
-    /// Holds the keyboard focus behind the lanes. Around them, every button inside would draw as focused.
-    private func laneKeys(count: Int) -> some View {
+    private static let columns = 16
+    private static let rows = VolcaSong.maximumSections / columns
+
+    /// Holds the keyboard focus behind the grid. Around it, everything inside would draw as focused.
+    private func gridKeys(count: Int) -> some View {
         Color.clear
             .focusable()
-            .focused($lanesFocused)
+            .focused($gridFocused)
             .focusEffectDisabled()
-            .onKeyPress(keys: [.upArrow, .downArrow]) { press in
-                let change = press.key == .upArrow ? -1 : 1
-                if press.modifiers.contains(.option) { document.moveSelection(by: change) }
-                else { document.select((document.selectedIndex ?? 0) + change) }
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
+                let change = switch press.key {
+                case .leftArrow: -1
+                case .rightArrow: 1
+                case .upArrow: -Self.columns
+                default: Self.columns
+                }
+                guard let index = document.selectedIndex, (0..<count).contains(index + change) else { return .handled }
+                if press.modifiers.contains(.option) { document.moveSelection(by: change) } else { choose(index + change) }
                 return .handled
             }
-            .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+            .onKeyPress(characters: CharacterSet(charactersIn: "-+=")) { press in
                 guard let index = document.selectedIndex else { return .ignored }
                 let section = song.sections[index]
-                setRepeats(section, section.repeats + (press.key == .leftArrow ? -1 : 1))
+                setRepeats(section, section.repeats + (press.characters == "-" ? -1 : 1))
                 return .handled
             }
-            .onKeyPress(.home) { document.select(0); return .handled }
-            .onKeyPress(.end) { document.select(count - 1); return .handled }
+            .onKeyPress(characters: .decimalDigits) { press in type(press.characters); return .handled }
+            .onKeyPress(.return) {
+                guard typedDigit == "1" else { return .ignored }
+                addTyped(1)
+                return .handled
+            }
+            .onKeyPress(.escape) {
+                guard !typedDigit.isEmpty else { return .ignored }
+                typedDigit = ""
+                return .handled
+            }
+            .onKeyPress(.home) { choose(0); return .handled }
+            .onKeyPress(.end) { choose(count - 1); return .handled }
             .onDeleteCommand(perform: document.removeSelection)
             .accessibilityHidden(true)
     }
 
-    private func lane(_ placement: Placement, total: Int) -> some View {
+    /// Adds patterns by number, like dialling: 2 to 9 at once, 1 and 0 wait for a second digit.
+    private func type(_ digit: String) {
+        if typedDigit.isEmpty, digit == "0" || digit == "1" { typedDigit = digit; return }
+        addTyped(Int(typedDigit + digit) ?? 0)
+    }
+
+    private func addTyped(_ number: Int) {
+        typedDigit = ""
+        guard library.patterns.indices.contains(number - 1), document.canAdd else { NSSound.beep(); return }
+        document.add(number - 1)
+    }
+
+    private func sectionCell(_ placement: Placement, size: CGSize, dot: CGFloat, total: Int) -> some View {
         let section = placement.section
         let isSelected = section.id == document.selection
+        let isRunning = isSelected && section.id == playingSection
         let start = clock(VolcaSong.seconds(steps: placement.start, tempo: song.tempo))
-        return HStack(spacing: 0) {
-            HStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    Text(String(format: "%02d", section.patternID + 1)).themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
-                        .frame(width: Theme.Layout.slotNumber, alignment: .leading)
-                    HoverText(placement.pattern.displayName, role: Theme.Text.body, color: isSelected ? Theme.ink : Theme.muted)
-                    if playingSection == section.id {
-                        Image(systemName: "speaker.wave.2.fill").font(.system(size: Theme.Layout.speakerIcon))
-                            .foregroundStyle(Theme.ink).padding(.leading, Theme.Space.x8)
-                            .accessibilityHidden(true)
+        let times = "\(section.repeats) time\(section.repeats == 1 ? "" : "s")"
+        return SectionCell(number: section.patternID + 1, repeats: section.repeats, size: size, dot: dot, isSelected: isSelected, isRunning: isRunning,
+                           isRelated: !isPlaying && document.selectedIndex.map { song.sections[$0].patternID } == section.patternID,
+                           isDropTarget: dropTarget == section.id)
+            .equatable()
+            .overlay(alignment: .leading) {
+                if isRunning {
+                    LapRing(isPlaying: isPlaying) { date in
+                        (player.sequenceFraction(at: date) * Double(total) - Double(placement.start)) / Double(VolcaSong.stepCount(of: placement.pattern))
                     }
-                    Spacer(minLength: Theme.Space.x8)
+                    .frame(width: dot, height: dot)
                 }
-                .frame(width: Theme.Layout.songName)
-                SectionSpan(start: placement.start, length: placement.length, total: total, isSelected: isSelected)
             }
             .contentShape(Rectangle())
+            .help("\(placement.pattern.displayName), \(times), starts at \(start)")
             .onTapGesture(count: 2) { play(from: section) }
-            .simultaneousGesture(TapGesture().onEnded { document.selection = section.id; lanesFocused = true })
+            .simultaneousGesture(TapGesture().onEnded { choose(placement.index); gridFocused = true })
             .draggable(section.id.uuidString)
+            .dropDestination(for: String.self) { items, _ in
+                guard let id = items.first.flatMap(UUID.init), song.sections.contains(where: { $0.id == id }) else { return false }
+                document.move(id, to: placement.index)
+                if !isCurrent { document.selection = id }
+                return true
+            } isTargeted: { targeted in
+                if targeted { dropTarget = section.id } else if dropTarget == section.id { dropTarget = nil }
+            }
+            .contextMenu { menu(placement) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Section \(placement.index + 1), pattern \(section.patternID + 1), \(placement.pattern.displayName)")
-            .accessibilityValue("\(section.repeats) time\(section.repeats == 1 ? "" : "s"), starts at \(start)")
+            .accessibilityValue("\(times), starts at \(start)")
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { document.selection = section.id }
+            .accessibilityAction { choose(placement.index) }
             .accessibilityAction(named: "Play from Here") { play(from: section) }
-            .accessibilityAction(named: "Move Up") { document.move(section.id, to: placement.index - 1) }
-            .accessibilityAction(named: "Move Down") { document.move(section.id, to: placement.index + 1) }
-            LaneStepper(label: "Repeats of section \(placement.index + 1)",
-                        value: Binding(get: { section.repeats }, set: { setRepeats(section, $0) }), range: VolcaSong.Section.repeatRange) {
-                Text("\(section.repeats)×").foregroundStyle(section.repeats == 1 ? Theme.soft : Theme.ink)
-                    .frame(width: Theme.Layout.target)
-            }
-            .frame(width: Theme.Layout.songRepeats)
-            Text(start).themeText(Theme.Text.readout).foregroundStyle(isSelected ? Theme.ink : Theme.muted)
-                .frame(width: Theme.Layout.songTime, alignment: .trailing)
-                .accessibilityHidden(true)
-        }
-        .frame(height: Theme.Layout.songLane)
-        .overlay(alignment: .bottom) { LaneRule() }
-        .overlay {
-            if dropTarget == section.id { Rectangle().strokeBorder(Theme.ink, lineWidth: Theme.Stroke.rule).allowsHitTesting(false) }
-        }
-        .dropDestination(for: String.self) { items, _ in
-            guard let id = items.first.flatMap(UUID.init), song.sections.contains(where: { $0.id == id }) else { return false }
-            document.move(id, to: placement.index)
-            document.selection = id
-            return true
-        } isTargeted: { targeted in
-            if targeted { dropTarget = section.id } else if dropTarget == section.id { dropTarget = nil }
-        }
-        .contextMenu { menu(placement) }
+            .accessibilityAction(named: "Move Back") { document.move(section.id, to: placement.index - 1) }
+            .accessibilityAction(named: "Move Forward") { document.move(section.id, to: placement.index + 1) }
     }
 
     @ViewBuilder
@@ -226,15 +282,34 @@ struct SongView: View {
         }
         Button("Show in Patterns") { show(placement.pattern) }
         Divider()
-        Button("Duplicate") { document.selection = section.id; document.duplicateSelection() }.disabled(!document.canAdd)
-        Button("Move Up") { document.move(section.id, to: placement.index - 1) }.disabled(placement.index == 0)
-        Button("Move Down") { document.move(section.id, to: placement.index + 1) }.disabled(placement.index == song.sections.count - 1)
-        Button("Remove") { document.selection = section.id; document.removeSelection() }
+        Button("Duplicate") { document.duplicate(section.id) }.disabled(!document.canAdd)
+        Button("Move Back") { document.move(section.id, to: placement.index - 1) }.disabled(placement.index == 0)
+        Button("Move Forward") { document.move(section.id, to: placement.index + 1) }.disabled(placement.index == song.sections.count - 1)
+        Button("Remove") { document.remove(section.id) }
     }
 
     private func setRepeats(_ section: VolcaSong.Section, _ repeats: Int) {
         guard VolcaSong.Section.repeatRange.contains(repeats) else { return }
         document.update(section.id) { $0.repeats = repeats }
+    }
+
+    /// Selects a section and takes the playhead there.
+    private func choose(_ index: Int) {
+        document.select(index)
+        if let id = document.selection { player.moveSong(song, library: library, to: id) }
+    }
+
+    /// Goes to the section before or after the marked one. The ends join up.
+    private func step(_ change: Int) {
+        guard let index = document.selectedIndex else { return }
+        let count = song.sections.count
+        choose((index + change + count) % count)
+    }
+
+    /// Stops where the song is. Once stopped, goes back to the first section.
+    private func stop() {
+        guard isCurrent else { choose(0); return }
+        player.stop()
     }
 
     private func play(from section: VolcaSong.Section) {
@@ -253,41 +328,70 @@ struct SongView: View {
     }
 }
 
-/// A section's stretch of the song: a line as long as it lasts, ending in a dot.
-private struct SectionSpan: View {
-    let start: Int
-    let length: Int
-    let total: Int
+/// One section: its pattern number in a dot, then its repeats. The marked one, where
+/// the song is, has a line to the cursor, where the next pattern goes.
+private struct SectionCell: View, Equatable {
+    let number: Int
+    let repeats: Int
+    let size: CGSize
+    let dot: CGFloat
     let isSelected: Bool
+    /// Makes room for the ring that runs around the dot.
+    let isRunning: Bool
+    /// Uses the same pattern as the selected section.
+    let isRelated: Bool
+    let isDropTarget: Bool
+
+    /// Where the line ends, clear of the next dot.
+    private var end: CGFloat { size.width - Theme.Stroke.strong * 2 }
 
     var body: some View {
-        GeometryReader { geometry in
-            let dot = isSelected ? Theme.Layout.selectedDurationDot : Theme.Layout.durationDot
-            let scale = geometry.size.width / CGFloat(max(1, total))
-            let width = max(dot, CGFloat(length) * scale)
-            let color = isSelected ? Theme.accent : Theme.faint
-            ZStack(alignment: .trailing) {
-                Rectangle().fill(color).frame(height: isSelected ? Theme.Stroke.strong : Theme.Stroke.rule)
-                Circle().fill(color).frame(width: dot, height: dot)
+        let countStart = dot + Theme.Stroke.strong
+        let countWidth = CGFloat("×\(repeats)".count) * Theme.Layout.stepCharacter
+        let lineStart = repeats > 1 ? countStart + countWidth + Theme.Stroke.strong : dot
+        ZStack(alignment: .leading) {
+            if isSelected {
+                Rectangle().fill(Theme.accent)
+                    .frame(width: max(0, end - lineStart), height: Theme.Stroke.rule)
+                    .offset(x: lineStart)
+                SongCursor(height: size.height).offset(x: end)
             }
-            .frame(width: width)
-            .offset(x: min(CGFloat(start) * scale, geometry.size.width - width))
-            .frame(maxHeight: .infinity)
+            Text("\(number)").themeText(Theme.Text.step)
+                .foregroundStyle(isSelected ? Theme.bg : isRelated ? Theme.ink : Theme.muted)
+                .frame(width: dot, height: dot)
+                .background(isSelected ? Theme.accent : Theme.line, in: Circle().inset(by: isRunning ? Theme.Layout.lapInset : 0))
+                .overlay {
+                    if isDropTarget { Circle().strokeBorder(Theme.ink, lineWidth: Theme.Stroke.strong) }
+                    else if isRelated, !isSelected { Circle().strokeBorder(Theme.faint, lineWidth: Theme.Stroke.rule) }
+                }
+            if repeats > 1 {
+                Text("×\(repeats)").themeText(Theme.Text.step).foregroundStyle(Theme.soft)
+                    .fixedSize()
+                    .offset(x: countStart)
+            }
         }
+        .frame(width: size.width, height: size.height, alignment: .leading)
     }
 }
 
-private struct SongPlayhead: View {
-    let fraction: Double?
-    let height: CGFloat
+/// Runs around the dot of the section that plays, once for each pass of its pattern.
+/// It moves even with Reduce Motion on, because its movement is the timing it shows.
+private struct LapRing: View {
+    let isPlaying: Bool
+    /// Passes of the pattern since the section began.
+    let laps: (Date) -> Double
 
     var body: some View {
-        GeometryReader { geometry in
-            if let fraction {
-                let width = geometry.size.width - Theme.Layout.songName - Theme.Layout.songRepeats - Theme.Layout.songTime
-                Rectangle().fill(Theme.ink)
-                    .frame(width: Theme.Stroke.rule, height: min(height, geometry.size.height))
-                    .offset(x: Theme.Layout.songName + width * fraction)
+        // Each frame passes over the whole grid, so a faster display is not followed.
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !isPlaying)) { context in
+            let laps = laps(context.date)
+            ZStack {
+                Circle().strokeBorder(Theme.line, lineWidth: Theme.Stroke.strong)
+                Circle().inset(by: Theme.Stroke.strong / 2)
+                    .trim(from: 0, to: Theme.Layout.lapLength)
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: Theme.Stroke.strong, lineCap: .round))
+                    // The front of the arc is at the top when the pattern starts.
+                    .rotationEffect(.degrees(360 * (laps - laps.rounded(.down) - Theme.Layout.lapLength) - 90))
             }
         }
         .allowsHitTesting(false)
@@ -295,37 +399,54 @@ private struct SongPlayhead: View {
     }
 }
 
-private struct SongNameEditor: View {
-    let apply: (String) -> Void
-    @State private var name: String
-    @FocusState private var nameFocused: Bool
-    @Environment(\.dismiss) private var dismiss
-
-    init(name: String, apply: @escaping (String) -> Void) {
-        self.apply = apply
-        _name = State(initialValue: name)
-    }
-
-    private var isValid: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && name.utf8.count <= VolcaSong.maximumNameLength
-    }
+/// A place in the grid with no section yet.
+private struct EmptyCell: View {
+    let size: CGSize
+    let dot: CGFloat
+    let hasCursor: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x32) {
-            SheetTitleField(caption: "Song · name", label: "Song name", name: $name, limit: VolcaSong.maximumNameLength,
-                            isFocused: $nameFocused, submit: applyName)
-            SheetFooter(action: "Apply name", isEnabled: isValid, perform: applyName, cancel: { dismiss() }) { EmptyView() }
+        ZStack(alignment: .leading) {
+            Circle().fill(Theme.dot).frame(width: Theme.Layout.offDot, height: Theme.Layout.offDot).frame(width: dot)
+            if hasCursor { SongCursor(height: size.height) }
         }
-        .padding(Theme.Space.x32)
-        .frame(width: Theme.Layout.renameSheet)
-        .themeGround()
-        .focusEffectDisabled()
-        .onAppear { nameFocused = true }
+        .frame(width: size.width, height: size.height, alignment: .leading)
+        .accessibilityHidden(true)
     }
+}
 
-    private func applyName() {
-        guard isValid else { return }
-        apply(name)
-        dismiss()
+private struct SongCursor: View {
+    let height: CGFloat
+
+    var body: some View {
+        Rectangle().fill(Theme.accent)
+            .frame(width: Theme.Stroke.strong, height: max(0, height - Theme.Space.x8))
+    }
+}
+
+/// The song's name, which is typed in place, with its tempo and length.
+private struct SongHeader: View {
+    @ObservedObject var document: SongDocument
+    let meta: String
+    @Binding var editingTempo: Bool
+    /// Returns the keyboard to the grid.
+    let finished: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Song").themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
+                .overlay(alignment: .trailing) {
+                    TransportButton(symbol: "dice.fill", label: "New random name", glyph: Theme.Layout.titleGlyph, action: document.randomizeName)
+                        .offset(x: Theme.Layout.transportButton)
+                }
+            SongTitle(document: document, finished: finished)
+                .padding(.top, Theme.Layout.titleGap)
+            TempoReadout(tempo: Binding(get: { document.song.tempo }, set: { tempo in document.edit { $0.tempo = tempo } }), isEditing: $editingTempo)
+                .frame(height: Theme.Layout.target)
+                .padding(.top, Theme.Space.x4)
+            Text(meta).themeText(Theme.Text.body).foregroundStyle(Theme.soft)
+                .lineLimit(2)
+                .padding(.top, Theme.Space.x8)
+        }
     }
 }

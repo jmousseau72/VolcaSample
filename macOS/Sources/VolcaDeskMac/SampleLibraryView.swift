@@ -5,7 +5,9 @@ import VolcaCore
 struct SampleLibraryView: View {
     @ObservedObject var connection: MIDIConnection
     @ObservedObject var player: AudioPreviewPlayer
-    private var library: VolcaLibrary { connection.library! }
+    /// Used for the last redraw while the library is being closed.
+    let shownLibrary: VolcaLibrary
+    private var library: VolcaLibrary { connection.library ?? shownLibrary }
     @AppStorage("auditionOnSelection") private var auditionOnSelection = true
     @State private var selectionSetByView = false
     @ObservedObject var workspace: WorkspaceState
@@ -15,6 +17,10 @@ struct SampleLibraryView: View {
     @State private var importing = false
     @State private var importTarget: Int?
     @State private var dropTargeted = false
+    /// The slot under a dragged file, which the file would replace.
+    @State private var dropSlot: Int?
+    /// The sample just selected with a click. It is already in view, so the list stays where it is.
+    @State private var clicked: VolcaSample.ID?
     @State private var editing: VolcaSample?
     /// The sample that was just asked to play, until the player has started it.
     @State private var starting: VolcaSample.ID?
@@ -33,6 +39,9 @@ struct SampleLibraryView: View {
 
     var body: some View {
         TwoColumnScreen { leftColumn } right: { rightColumn }
+        // Anywhere but on a sample, dropped files are added to the free slots.
+        .contentShape(Rectangle())
+        .dropDestination(for: URL.self) { urls, _ in drop(urls, on: nil) } isTargeted: { dropTargeted = $0 }
         .onDisappear { startTask?.cancel(); starting = nil }
         .onAppear {
             selectFirst()
@@ -123,30 +132,50 @@ struct SampleLibraryView: View {
     // MARK: Right column
 
     private var rightColumn: some View {
-        let showsDrop = dropTargeted && canEdit
+        let showsDrop = dropTargeted && dropSlot == nil && canEdit
+        let dropText = canEdit ? dropSlot.map(replaceText) ?? (dropTargeted ? "Drop to add · \(freeSlots) free" : nil) : nil
         let samples = visible
         let longest = library.samples.map(\.duration).max() ?? 0
         return VStack(spacing: 0) {
             HStack(spacing: Theme.Space.x16) {
                 searchField
                 Spacer(minLength: 0)
-                Text(showsDrop ? "Drop to import · \(freeSlots) free" : "\(library.occupiedCount) of \(library.samples.count) slots · \(freeSlots) free")
-                    .themeText(Theme.Text.small).foregroundStyle(showsDrop ? Theme.ink : Theme.soft)
-                    .lineLimit(1).fixedSize()
+                Text(dropText ?? "\(library.occupiedCount) of \(library.samples.count) slots · \(freeSlots) free")
+                    .themeText(Theme.Text.small).foregroundStyle(dropText != nil ? Theme.ink : Theme.soft)
+                    .lineLimit(1)
                 Button("Import audio") { beginImport(target: nil) }
                     .buttonStyle(TextButtonStyle(color: Theme.ink, role: Theme.Text.smallStrong))
                     .disabled(!canEdit || freeSlots == 0)
-                    .help("Import audio files into the free slots. You can also drop them on this list")
+                    .help("Import audio files into the free slots. You can also drop them here. Drop one on a sample to replace it")
             }
             .frame(height: Theme.Layout.headerRow)
-            LaneRule()
+            // Space instead of a rule, which would crowd the line under the search field.
+            .padding(.bottom, Theme.Space.x12)
             ScrollViewReader { proxy in
                 LaneScroll {
                     ForEach(samples) { sample in
                         SampleLane(sample: sample, longest: longest, state: state(sample), isSelected: sample.id == selection, isPlaying: isPlaying(sample)) {
-                            selection = sample.id
+                            if selection != sample.id {
+                                clicked = sample.id
+                                selection = sample.id
+                            } else if auditionOnSelection, sample.hasAudio {
+                                // Nothing changes, so the click itself plays the sample.
+                                audition(sample)
+                            }
                             focus = .lanes
-                        } play: { if sample.hasAudio { audition(sample) } }
+                        } play: { if sample.hasAudio { audition(sample) } } doubleClick: {
+                            // With audition on, each of the two clicks has already played it.
+                            if !auditionOnSelection, sample.hasAudio { audition(sample) }
+                        }
+                            .equatable()
+                            .overlay {
+                                if dropSlot == sample.id, canEdit {
+                                    Rectangle().strokeBorder(Theme.ink, lineWidth: Theme.Stroke.rule).padding(.horizontal, -Theme.Space.x8)
+                                }
+                            }
+                            .dropDestination(for: URL.self) { urls, _ in drop(urls, on: sample) } isTargeted: { targeted in
+                                if targeted { dropSlot = sample.id } else if dropSlot == sample.id { dropSlot = nil }
+                            }
                             .contextMenu { laneMenu(sample) }
                             .id(sample.id)
                     }
@@ -165,20 +194,30 @@ struct SampleLibraryView: View {
                 .onKeyPress(.pageDown) { move(10, in: samples); return .handled }
                 .onKeyPress(.home) { move(-samples.count, in: samples); return .handled }
                 .onKeyPress(.end) { move(samples.count, in: samples); return .handled }
-                .onChange(of: selection) { _, id in if let id { proxy.scrollTo(id) } }
+                .onChange(of: selection) { _, id in
+                    if let id, id != clicked { proxy.scrollTo(id) }
+                    clicked = nil
+                }
                 .accessibilityLabel("Samples")
             }
         }
-        .contentShape(Rectangle())
         .overlay {
             if showsDrop { Rectangle().strokeBorder(Theme.ink, lineWidth: Theme.Stroke.rule).padding(-Theme.Space.x8) }
         }
-        .dropDestination(for: URL.self) { urls, _ in
-            guard canEdit, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
-            stopPreview()
-            importFiles(urls, target: nil)
-            return true
-        } isTargeted: { targeted in dropTargeted = targeted }
+    }
+
+    private func replaceText(_ slot: Int) -> String {
+        let sample = library.samples[slot]
+        return sample.isEmpty ? String(format: "Drop to import into slot %03d", slot) : String(format: "Drop to replace %03d · %@", slot, sample.name)
+    }
+
+    /// One file dropped on a sample takes its slot. Several files always go to the free slots.
+    private func drop(_ urls: [URL], on sample: VolcaSample?) -> Bool {
+        dropSlot = nil
+        guard canEdit, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
+        stopPreview()
+        importFiles(urls, target: urls.count == 1 ? sample?.id : nil)
+        return true
     }
 
     private var searchField: some View {
@@ -261,7 +300,8 @@ struct SampleLibraryView: View {
                 }
                 // No partial local commit if conversion or capacity validation fails.
                 try connection.stageSamples(samples, replacing: expected, libraryDate: libraryDate)
-                workspace.importSummary = "Imported \(samples.count) sample\(samples.count == 1 ? "" : "s") · \(formatBytes(usedBytes)) PCM"
+                let replaced = target.flatMap { expected[$0] }.flatMap { $0.isEmpty ? nil : $0 }
+                workspace.importSummary = replaced.map { String(format: "Replaced %03d · %@", $0.id, $0.name) } ?? "Imported \(samples.count) sample\(samples.count == 1 ? "" : "s") · \(formatBytes(usedBytes)) PCM"
                 search = ""
                 if selection != samples.first?.id {
                     selectionSetByView = true
@@ -331,7 +371,7 @@ struct SampleLibraryView: View {
 }
 
 /// One slot: its name, a line as long as its sound, and its duration.
-private struct SampleLane: View {
+private struct SampleLane: View, Equatable {
     let sample: VolcaSample
     let longest: Double
     let state: String?
@@ -339,7 +379,14 @@ private struct SampleLane: View {
     let isPlaying: Bool
     let select: () -> Void
     let play: () -> Void
+    let doubleClick: () -> Void
     @State private var isHovered = false
+
+    /// Only a lane that looks different is redrawn. The actions must therefore depend on nothing
+    /// but the sample; what needs the current library, like the menu and drops, stays outside.
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.isSelected == b.isSelected && a.isPlaying == b.isPlaying && a.longest == b.longest && a.state == b.state && a.sample == b.sample
+    }
 
     private var textColor: Theme.Token { sample.isEmpty && !isSelected ? Theme.faint : isSelected || isHovered ? Theme.ink : Theme.muted }
     private var showsLevel: Bool { sample.hasAudio && String(format: "%.0f", sample.levelPercent) != "100" }
@@ -389,7 +436,7 @@ private struct SampleLane: View {
         .buttonStyle(.plain)
         .focusable(false)
         .onHover { isHovered = $0 }
-        .simultaneousGesture(TapGesture(count: 2).onEnded(play))
+        .simultaneousGesture(TapGesture(count: 2).onEnded(doubleClick))
         .accessibilityLabel("Slot \(sample.id), \(sample.isEmpty ? "empty" : sample.name)")
         .accessibilityValue(accessibilityValue)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -405,13 +452,14 @@ private struct SampleLane: View {
     }
 
     private var durationLine: some View {
-        let dot = isSelected ? Theme.Layout.selectedDurationDot : Theme.Layout.durationDot
+        let dot = Theme.Layout.durationDot
         let color = isSelected ? Theme.accent : Theme.faint
         return GeometryReader { geometry in
-            // Dots of both sizes end on the same centre.
-            let travel = geometry.size.width - Theme.Layout.selectedDurationDot / 2
+            let travel = geometry.size.width - dot / 2
             let end = longest > 0 ? travel * CGFloat(sample.duration / longest) : 0
             ZStack(alignment: .leading) {
+                LaneWaveform(sample: sample, isPlaying: isPlaying).equatable()
+                    .frame(width: end, height: Theme.Layout.laneWaveform)
                 Rectangle().fill(color).frame(width: end, height: isSelected ? Theme.Stroke.strong : Theme.Stroke.rule)
                 Circle().fill(color).frame(width: dot, height: dot).offset(x: end - dot / 2)
             }
@@ -419,6 +467,32 @@ private struct SampleLane: View {
         }
         .accessibilityHidden(true)
     }
+}
+
+/// The signal behind a lane's duration line. It lights up while the sample plays.
+private struct LaneWaveform: View, Equatable {
+    let sample: VolcaSample
+    let isPlaying: Bool
+    @State private var envelope: [VolcaSample.WaveformRange] = []
+
+    /// The list is redrawn many times a second during playback; the shape only when it changes.
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.isPlaying == b.isPlaying && a.sample == b.sample }
+
+    var body: some View {
+        let values = envelope
+        Canvas { context, size in
+            let shape = SampleWaveform.shape(values, in: size)
+            if isPlaying {
+                context.fill(shape, with: .style(Theme.accent.opacity(Theme.Opacity.playingWaveform)))
+            } else {
+                context.fill(shape, with: .style(Theme.dot))
+            }
+        }
+        .onAppear { envelope = sample.waveformEnvelope(count: Self.points) }
+        .onChange(of: sample) { _, updated in envelope = updated.waveformEnvelope(count: Self.points) }
+    }
+
+    private static let points = 240
 }
 
 /// The signal as one filled shape around a centre line. Outside the trim it is faint.
@@ -463,7 +537,7 @@ struct SampleWaveform: View {
         context.fill(shape, with: .style(color))
     }
 
-    private static func shape(_ values: [VolcaSample.WaveformRange], in size: CGSize) -> Path {
+    fileprivate static func shape(_ values: [VolcaSample.WaveformRange], in size: CGSize) -> Path {
         var path = Path()
         guard let first = values.first, let last = values.last else { return path }
         let center = size.height / 2

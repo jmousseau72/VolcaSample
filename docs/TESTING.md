@@ -2,7 +2,7 @@
 
 ## Native macOS validation
 
-The macOS 0.1.0 development build passed all 77 Swift tests on Apple Silicon using Xcode's macOS SDK. The [Swift test suite](../macOS/Tests/VolcaCoreTests/) can run with no hardware connected. Use `swift test --package-path macOS` with the full Xcode toolchain.
+The macOS 0.1.0 development build passed all 84 Swift tests on Apple Silicon using Xcode's macOS SDK. The [Swift test suite](../macOS/Tests/VolcaCoreTests/) can run with no hardware connected. Use `swift test --package-path macOS` with the full Xcode toolchain.
 
 | Area | Automated coverage |
 | --- | --- |
@@ -25,17 +25,20 @@ Local application checks also produced 167 batch WAV files (151 samples and 16 p
 
 ### Interface
 
-The 77 tests cover the core library, not the screens. The interface was checked separately on one Mac, with simulated clicks and typing in test windows and by looking at the running app:
+The 84 tests cover the core library, not the screens. The interface was checked separately on one Mac, with simulated clicks and typing in test windows and by looking at the running app:
 
 - Every screen and sheet was rendered in Light, Dark and Onyx, with each dot color on Patterns, Samples, the edit sheet and Import MIDI.
 - Thirty-six switches between the four appearances each repainted in under a tenth of a second.
 - With the audio output open, playback started 13 to 39 ms after a click on a sample. The first preview after a break takes about a tenth of a second longer. These times are measured in the app, not at the speakers.
 - The scrollbar on Samples stays clear of the times at the default and minimum window sizes.
-- Song was used in the running app, in Dark and Light and at the default and minimum widths: adding, selecting, repeating, dragging, renaming, undoing, playing, saving, opening, and the question about unsaved changes on quit.
+- The Song grid was used in the running app with a 96-section song, in Onyx and Dark at the minimum width: selecting, typing pattern numbers, repeating, dragging, moving, removing, renaming in place, picking a random name, undoing, playing, stopping, and jumping to a section during playback. Saving, opening, and the question about unsaved changes on quit were checked with the earlier list layout.
 - A 38-second song using a real library was exported with the code behind the four Export Song commands. The mix and all ten stems had the same length, and the MIDI file had ten part tracks and a marker for each of its five sections.
 - The help guide was opened from the Help menu, read and searched.
+- Audio files were dropped onto Samples by hand, both to replace one sample and to fill the free slots of a new library.
+- A new library was created, and libraries were closed from Samples, Patterns and Song. A full backup of a 154-sample library with two songs was written from the panel.
+- Sending samples and patterns together was tested only against a simulated Volca in the automated tests, including a conflict, a failed readback and a stop.
 
-The save panels of the Export Song commands were not confirmed by hand, and the exported songs were not opened in a DAW. Not run with the redesigned interface: Send and Compare with a connected Volca, Replace, and dropping audio files onto Samples. Manual accessibility testing has not been done.
+A mix was exported by hand from the save panel; the stem exports were not. The exported songs were not opened in a DAW. Not run with the redesigned interface: Send and Compare with a connected Volca. Manual accessibility testing has not been done.
 
 ## Original Windows and web validation
 

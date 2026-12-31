@@ -45,6 +45,14 @@ struct VolcaDeskApp: App {
         return connection.library?.patterns.first { $0.id == id }
     }
 
+    private func backUp() {
+        guard let library = connection.library else { return }
+        do {
+            connection.backUp(songs: try song.backups(library: library, libraryURL: connection.libraryFileURL),
+                              tempo: player.tempo, reverbMix: player.reverbMix)
+        } catch { song.error = error.localizedDescription }
+    }
+
     var body: some Scene {
         Window("VolcaDesk", id: "connection") {
             LibraryWorkspace(connection: connection, player: player, workspace: workspace, song: song)
@@ -62,9 +70,13 @@ struct VolcaDeskApp: App {
         .defaultSize(Theme.Layout.windowDefault)
         .commands {
             CommandGroup(replacing: .newItem) {
+                Button("New Library", action: connection.newLibrary)
+                    .disabled(!connection.canOpenLibrary)
                 Button("Open Library…", action: connection.openLibrary)
                     .keyboardShortcut("o", modifiers: .command)
                     .disabled(!connection.canOpenLibrary)
+                Button("Close Library", action: connection.closeLibrary)
+                    .disabled(!connection.canCloseLibrary)
                 Divider()
                 Button("New Pattern…") { workspace.ask(.newPattern) }
                     .disabled(!connection.canEditPatterns)
@@ -103,13 +115,13 @@ struct VolcaDeskApp: App {
                 }
                 .disabled(pattern == nil)
                 Menu("Export Song") {
-                    Button("Mix WAV…") { connection.exportSongMix(song.song, reverbMix: player.reverbMix) }
+                    Button("Mix WAV…") { connection.exportSongMix(song.current(), reverbMix: player.reverbMix) }
                         .disabled(!connection.canExportAudio)
-                    Button("Part Stems…") { connection.exportSongStems(song.song, reverbMix: player.reverbMix) }
+                    Button("Part Stems…") { connection.exportSongStems(song.current(), reverbMix: player.reverbMix) }
                         .disabled(!connection.canExportAudio)
-                    Button("MIDI Song…") { connection.exportSongMIDI(song.song) }
+                    Button("MIDI Song…") { connection.exportSongMIDI(song.current()) }
                         .disabled(!connection.canExportMIDI)
-                    Button("MIDI Parts…") { connection.exportSongMIDIParts(song.song) }
+                    Button("MIDI Parts…") { connection.exportSongMIDIParts(song.current()) }
                         .disabled(!connection.canExportMIDI)
                 }
                 .disabled(song.song.sections.isEmpty)
@@ -117,6 +129,9 @@ struct VolcaDeskApp: App {
                     .disabled(!connection.canExportLibrary)
                 Button("Batch MIDI Export…") { connection.exportLibraryMIDI(tempo: player.tempo) }
                     .disabled(!connection.canExportAllMIDI)
+                Divider()
+                Button("Full Backup…", action: backUp)
+                    .disabled(!connection.canExportLibrary)
             }
             CommandGroup(replacing: .undoRedo) {
                 Button(undoTitle("Undo")) { workspace.undo(redo: false, connection: connection, song: song) }

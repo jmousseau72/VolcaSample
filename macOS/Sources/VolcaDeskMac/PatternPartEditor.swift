@@ -5,17 +5,21 @@ struct PatternPartEditor: View {
     let pattern: VolcaPattern
     let part: Int
     let samples: [VolcaSample]
+    @ObservedObject var player: AudioPreviewPlayer
     let apply: (VolcaPattern) throws -> Void
+    /// The reverb amount changes as it is dragged, to be heard, so keep the old one for Cancel.
+    @State private var savedReverb: Double?
     @State private var draft: PatternEdit
     @State private var search = ""
     @State private var error: String?
     @FocusState private var searchFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
-    init(pattern: VolcaPattern, part: Int, samples: [VolcaSample], apply: @escaping (VolcaPattern) throws -> Void) {
+    init(pattern: VolcaPattern, part: Int, samples: [VolcaSample], player: AudioPreviewPlayer, apply: @escaping (VolcaPattern) throws -> Void) {
         self.pattern = pattern
         self.part = part
         self.samples = samples
+        self.player = player
         self.apply = apply
         _draft = State(initialValue: PatternEdit(pattern))
     }
@@ -27,65 +31,92 @@ struct PatternPartEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(String(format: "Pattern %02d · %@", pattern.id + 1, pattern.displayName))
-                .themeText(Theme.Text.readout).foregroundStyle(Theme.soft).lineLimit(1)
-            Text("Edit part \(part + 1)").themeText(Theme.Text.titleSmall)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, Theme.Layout.titleGap)
-            VStack(spacing: 0) {
-                lane("Sample") {
-                    LaneMenu(label: "Assigned sample", value: sampleName(draft.sampleSlot(part: part)),
-                             selection: Binding(get: { draft.sampleSlot(part: part) }, set: { slot in update { try $0.setSample(part: part, slot: slot) } })) {
-                        ForEach(matchingSamples) { sample in Text(sampleName(sample.id)).tag(sample.id) }
-                    }
-                    searchField
-                }
-                lane("Options") {
-                    HStack(spacing: Theme.Space.x8) {
-                        PillToggle(title: "Mute", isOn: Binding(get: { !draft.flag(.enabled, part: part) }, set: { muted in update { try $0.setFlag(.enabled, part: part, enabled: !muted) } }))
-                        ForEach([PatternPartFlag.loop, .reverse, .motion, .reverb]) { flag in
-                            PillToggle(title: flag.title, isOn: Binding(get: { draft.flag(flag, part: part) }, set: { on in update { try $0.setFlag(flag, part: part, enabled: on) } }))
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                lane("Speed mode") {
-                    PillChoice(label: "Speed mode", options: PatternSpeedMode.allCases.map { ($0, $0.rawValue) },
-                               selection: Binding(get: { draft.speedMode(part: part) }, set: { mode in update { try $0.setSpeedMode(mode, part: part) } }))
-                    Spacer(minLength: 0)
-                }
+        VStack(alignment: .leading, spacing: Theme.Space.x8) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.x16) {
+                Text("Edit part \(part + 1)").themeText(Theme.Text.bodyStrong)
+                    .fixedSize()
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Text(String(format: "Pattern %02d · %@", pattern.id + 1, pattern.displayName))
+                    .themeText(Theme.Text.readout).foregroundStyle(Theme.soft).lineLimit(1)
             }
-            .overlay(alignment: .bottom) { LaneRule() }
-            .padding(.top, Theme.Space.x16)
+            HStack(spacing: Theme.Space.x16) {
+                LaneMenu(label: "Assigned sample", value: sampleName(draft.sampleSlot(part: part)),
+                         selection: Binding(get: { draft.sampleSlot(part: part) }, set: { slot in update { try $0.setSample(part: part, slot: slot) } })) {
+                    ForEach(matchingSamples) { sample in Text(sampleName(sample.id)).tag(sample.id) }
+                }
+                searchField
+            }
+            HStack(spacing: Theme.Space.x4) {
+                flagPill(.reverb)
+                PillToggle(title: "Mute", isOn: Binding(get: { !draft.flag(.enabled, part: part) }, set: { muted in update { try $0.setFlag(.enabled, part: part, enabled: !muted) } }))
+                ForEach([PatternPartFlag.loop, .reverse, .motion]) { flag in flagPill(flag) }
+            }
+            reverbAmount
+            HStack(spacing: Theme.Space.x16) {
+                Text("Speed mode").themeText(Theme.Text.small).accessibilityHidden(true)
+                PillChoice(label: "Speed mode", options: PatternSpeedMode.allCases.map { ($0, $0.rawValue) },
+                           selection: Binding(get: { draft.speedMode(part: part) }, set: { mode in update { try $0.setSpeedMode(mode, part: part) } }))
+            }
             if draft.flag(.motion, part: part) {
                 Text("Recorded motion can override the base values. Existing motion data is preserved.")
                     .themeText(Theme.Text.small).foregroundStyle(Theme.muted)
-                    .padding(.top, Theme.Space.x8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Space.x32), GridItem(.flexible())], spacing: Theme.Space.x8) {
+            LaneRule()
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Space.x24), GridItem(.flexible())], spacing: Theme.Space.x4) {
                 ForEach(PatternParameter.allCases) { parameter in parameterControl(parameter) }
             }
-            .padding(.top, Theme.Space.x16)
             SheetFooter(action: "Apply edit", perform: applyEdit, cancel: { dismiss() }) {
-                Button("Reset") { draft = PatternEdit(pattern); search = "" }.buttonStyle(TextButtonStyle())
+                Button("Reset") { draft = PatternEdit(pattern); search = ""; restoreReverb() }.buttonStyle(TextButtonStyle())
             }
-            .padding(.top, Theme.Space.x20)
         }
-        .padding(Theme.Space.x24)
+        .controlSize(.small)
+        .padding(Theme.Space.x16)
         .frame(width: Theme.Layout.partPopover)
         .themeGround()
         .focusEffectDisabled()
         // Return applies straight away, so the search does not start out active.
-        .onAppear { Task { searchFocused = false } }
+        .onAppear {
+            savedReverb = player.reverbMix
+            Task { searchFocused = false }
+        }
+        .onDisappear(perform: restoreReverb)
         .alert("Part edit failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) { error = nil }
         } message: { Text(error ?? "") }
     }
 
     private func applyEdit() {
-        do { try apply(draft.pattern()); dismiss() }
+        do {
+            try apply(draft.pattern())
+            savedReverb = nil
+            dismiss()
+        }
         catch { self.error = error.localizedDescription }
+    }
+
+    private func flagPill(_ flag: PatternPartFlag) -> some View {
+        PillToggle(title: flag.title, isOn: Binding(get: { draft.flag(flag, part: part) }, set: { on in update { try $0.setFlag(flag, part: part, enabled: on) } }))
+    }
+
+    private func restoreReverb() {
+        if let savedReverb, player.reverbMix != savedReverb { player.reverbMix = savedReverb }
+    }
+
+    /// One level for every part with reverb. The Volca keeps its own, so it is not in the pattern.
+    private var reverbAmount: some View {
+        let percent = "\(Int((player.reverbMix * 100).rounded()))%"
+        return HStack(spacing: Theme.Space.x16) {
+            Text("Reverb amount").themeText(Theme.Text.small).fixedSize().accessibilityHidden(true)
+            DotSlider(value: $player.reverbMix, range: 0...1, label: "Reverb amount for all parts", valueText: percent)
+            Text(percent).themeText(Theme.Text.readout).foregroundStyle(Theme.muted)
+                .frame(width: Theme.Layout.levelReadout, alignment: .trailing)
+                .accessibilityHidden(true)
+        }
+        .disabled(!draft.flag(.reverb, part: part))
+        .opacity(draft.flag(.reverb, part: part) ? 1 : Theme.Opacity.unused)
+        .help("Shared by all parts with Reverb on. Used in playback and WAV exports. Set the amount on the Volca itself.")
     }
 
     private func update(_ change: (inout PatternEdit) throws -> Void) {
@@ -114,23 +145,13 @@ struct PatternPartEditor: View {
             .help("Narrows the list in the sample menu")
     }
 
-    private func lane(_ label: String, @ViewBuilder control: () -> some View) -> some View {
-        HStack(spacing: 0) {
-            Text(label).themeText(Theme.Text.body).accessibilityHidden(true)
-                .frame(width: Theme.Layout.editLabel, alignment: .leading)
-            control()
-        }
-        .frame(height: Theme.Layout.editLane)
-        .overlay(alignment: .top) { LaneRule() }
-    }
-
     private func parameterControl(_ parameter: PatternParameter) -> some View {
         let range = draft.parameterRange(parameter, part: part)
         let current = draft.parameter(parameter, part: part)
         let title = parameter == .speed && draft.speedMode(part: part) == .chromatic ? "Pitch / semitones" : parameter.title
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(title).themeText(Theme.Text.body)
+                Text(title).themeText(Theme.Text.small)
                 Spacer()
                 Text("\(current)").themeText(Theme.Text.readout).foregroundStyle(Theme.muted)
             }

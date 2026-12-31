@@ -69,6 +69,25 @@ final class VolcaSongTests: XCTestCase {
 
     private func frame(ofStep step: Int) -> Int { PreviewMixer.cycleFrameCount(activeSteps: step, tempo: bpm) }
 
+    /// How the app moves a paused song when another section is selected.
+    func testPausedSongMovesToASectionAndContinuesFromThere() throws {
+        let library = try library([pattern(0, steps: 4, hits: [0: [0]], samples: [:], reverb: []),
+                                   pattern(1, steps: 4, hits: [1: [0]], samples: [1: 1], reverb: [])])
+        let song = VolcaSong(tempo: bpm, sections: [.init(patternID: 0, repeats: 2), .init(patternID: 1)])
+        let target = song.sections[1].id
+        var moved = try mixer(song, library)
+        for _ in 0..<1000 { _ = moved.renderFrame() }
+        moved.pause()
+        moved.selectPattern(try PatternPreviewPlan(song: song, patterns: library.patterns, samples: library.samples, startingAt: target))
+        moved.play()
+        moved.pause()
+        XCTAssertEqual(moved.playhead.state, .paused)
+        XCTAssertEqual(moved.playhead.songPosition?.sectionID, target)
+        moved.play()
+        var direct = try mixer(song, library, from: target)
+        for _ in 0..<5000 { XCTAssertTrue(moved.renderFrame() == direct.renderFrame()) }
+    }
+
     func testSingleSectionSongRendersExactlyLikeItsPattern() throws {
         let library = try library([pattern(0, steps: 4, hits: [0: [0, 3], 1: [1]], samples: [1: 1], reverb: [1])])
         var song = try mixer(VolcaSong(tempo: bpm, sections: [.init(patternID: 0)]), library)
@@ -293,6 +312,19 @@ final class VolcaSongTests: XCTestCase {
                            ("\"version\" : 1", "\"version\" : 2"), ("volcadesk-song", "other")] {
             XCTAssertTrue(text.contains(from))
             XCTAssertThrowsError(try VolcaSongFile.decode(Data(text.replacingOccurrences(of: from, with: to).utf8)))
+        }
+    }
+
+    func testRandomSongNamesFitAndChangeBothWords() {
+        XCTAssertEqual(Set(SongName.modifiers).count, SongName.modifiers.count)
+        XCTAssertEqual(Set(SongName.nouns).count, SongName.nouns.count)
+        var name = ""
+        for _ in 0..<200 {
+            let next = SongName.random(replacing: name)
+            XCTAssertLessThanOrEqual(next.utf8.count, VolcaSong.maximumNameLength)
+            XCTAssertEqual(next.split(separator: " ").count, 2)
+            XCTAssertTrue(Set(next.split(separator: " ")).isDisjoint(with: name.split(separator: " ")))
+            name = next
         }
     }
 }

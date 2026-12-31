@@ -58,33 +58,25 @@ struct TopBar: View {
             .help(help)
     }
 
-    private var canSend: Bool {
-        switch workspace.section {
-        case .samples: connection.canTransfer && !workspace.isConverting
-        case .patterns: connection.canTransferPatterns
-        case .song, .device: false
-        }
-    }
-
-    private var hasStagedChanges: Bool { !connection.pendingSamples.isEmpty || !connection.pendingPatterns.isEmpty }
+    private var canSend: Bool { connection.canSend && !workspace.isConverting }
 
     private var receiveHelp: String {
         if connection.ports == nil { return "Connect the Volca to receive its library" }
-        if hasStagedChanges { return "Send or discard your changes before receiving" }
+        if connection.hasStagedChanges { return "Send or discard your changes before receiving" }
         return "Download every sample and pattern from the Volca"
     }
 
     private var compareHelp: String {
         if connection.ports == nil { return "Connect the Volca to compare it with this library" }
-        if !connection.requiresDeviceComparison { return "Only a library opened from a file needs comparing" }
+        if !connection.requiresDeviceComparison { return "Only a new library or one opened from a file needs comparing" }
         return "Read the Volca and stage what differs, without replacing this library"
     }
 
     private var sendHelp: String {
         if connection.ports == nil { return "Connect the Volca to send changes" }
-        if workspace.section == .device || workspace.section == .song { return "Open Samples or Patterns to send changes" }
         if connection.requiresDeviceComparison { return "Compare this library with the Volca before sending" }
-        if !canSend { return workspace.section == .samples ? "There are no sample changes to send" : "There are no pattern changes to send" }
-        return workspace.section == .samples ? "Send the changed samples to the Volca" : "Send the changed patterns to the Volca"
+        if !connection.hasStagedChanges { return "There are no changes to send" }
+        if connection.isOverSampleMemory { return "The samples need more memory than the Volca has" }
+        return "Send the changed samples and patterns to the Volca"
     }
 }

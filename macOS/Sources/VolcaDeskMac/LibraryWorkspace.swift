@@ -18,6 +18,9 @@ struct LibraryWorkspace: View {
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: Theme.Layout.windowMinimum.width, minHeight: Theme.Layout.windowMinimum.height - Theme.Layout.titleBar)
         .background(WindowSetup(title: windowTitle, isEdited: connection.hasUnsavedChanges))
+        .onContinuousHover { phase in
+            if case .active = phase, connection.library != nil, workspace.section != .device { player.prepare() }
+        }
         .onChange(of: workspace.section) { _, _ in player.stop() }
         .onChange(of: connection.readProgress != nil) { _, reading in
             if reading { player.stop() }
@@ -28,7 +31,7 @@ struct LibraryWorkspace: View {
         .onChange(of: connection.library?.readAt) { _, _ in
             player.stop()
             song.checkPatternNames(in: connection.library)
-            if connection.requiresDeviceComparison, workspace.section != .song { workspace.section = .samples }
+            if connection.library == nil || (connection.requiresDeviceComparison && workspace.section != .song) { workspace.section = .samples }
         }
         .onChange(of: connection.fileOperation != nil) { _, busy in
             if busy && !connection.isExportingFiles { player.stop() }
@@ -39,14 +42,10 @@ struct LibraryWorkspace: View {
         .alert("Song file", isPresented: Binding(get: { song.error != nil }, set: { if !$0 { song.error = nil } })) {
             Button("OK", role: .cancel) { song.error = nil }
         } message: { Text(song.error ?? "") }
-        .alert(workspace.section == .patterns ? "Send staged patterns to Volca?" : "Send staged samples to Volca?", isPresented: $workspace.confirmsSend) {
+        .alert("Send changes to Volca?", isPresented: $workspace.confirmsSend) {
             Button("Cancel", role: .cancel) {}
-            if workspace.section == .patterns {
-                Button("Send Patterns") { player.stop(); connection.transferPatterns() }
-            } else {
-                Button("Send to Volca") { player.stop(); connection.transferSamples() }
-            }
-        } message: { Text(workspace.section == .patterns ? sendPatternsMessage : sendSamplesMessage) }
+            Button("Send to Volca") { player.stop(); connection.sendChanges() }
+        } message: { Text(sendMessage) }
     }
 
     @ViewBuilder
@@ -55,13 +54,13 @@ struct LibraryWorkspace: View {
         case .device:
             DeviceView(connection: connection)
         case .samples:
-            if connection.library != nil { SampleLibraryView(connection: connection, player: player, workspace: workspace) }
+            if let library = connection.library { SampleLibraryView(connection: connection, player: player, shownLibrary: library, workspace: workspace) }
             else { emptyLibrary }
         case .patterns:
-            if connection.library != nil { PatternLibraryView(connection: connection, player: player, workspace: workspace) }
+            if let library = connection.library { PatternLibraryView(connection: connection, player: player, shownLibrary: library, workspace: workspace) }
             else { emptyLibrary }
         case .song:
-            if connection.library != nil { SongView(connection: connection, player: player, workspace: workspace, document: song) }
+            if let library = connection.library { SongView(connection: connection, player: player, shownLibrary: library, workspace: workspace, document: song) }
             else { emptyLibrary }
         }
     }
@@ -74,8 +73,9 @@ struct LibraryWorkspace: View {
     private var emptyLibrary: some View {
         TwoColumnScreen {
             ColumnHeader(caption: workspace.section.rawValue, title: "No library",
-                         meta: connection.readProgress != nil ? "Receiving the library from your Volca…" : "Open a saved library or read the connected Volca.")
+                         meta: connection.readProgress != nil ? "Receiving the library from your Volca…" : "Start a new library, open a saved one or read the connected Volca.")
             HStack(spacing: Theme.Space.x16) {
+                Button("New library", action: connection.newLibrary).disabled(!connection.canOpenLibrary)
                 Button("Open library", action: connection.openLibrary).disabled(!connection.canOpenLibrary)
                 Button("Read from Volca", action: connection.readLibrary).disabled(!connection.canRead)
             }
@@ -84,12 +84,17 @@ struct LibraryWorkspace: View {
         } right: { Color.clear }
     }
 
-    private var sendSamplesMessage: String {
-        "The following \(connection.pendingSamples.count) slots will be written to device memory: \(connection.pendingSamples.sorted().map { String(format: "%03d", $0) }.joined(separator: ", ")). Existing samples in those slots will be replaced or cleared. Stop the Volca sequencer and keep USB and power connected. Each write is read back for verification."
-    }
-
-    private var sendPatternsMessage: String {
-        "The following stored patterns will be replaced: \(connection.pendingPatterns.sorted().map { String(format: "%02d", $0 + 1) }.joined(separator: ", ")). Stop the Volca sequencer and keep USB and power connected. Each pattern is read back in full for verification." + (connection.pendingSamples.isEmpty ? "" : " You also have \(connection.pendingSamples.count) staged sample changes. Patterns use sample slot numbers. Send any required samples separately.")
+    private var sendMessage: String {
+        var lines: [String] = []
+        let samples = connection.pendingSamples.sorted().map { String(format: "%03d", $0) }
+        if !samples.isEmpty { lines.append("Sample slots (\(samples.count)): \(samples.joined(separator: ", ")).") }
+        let patterns = connection.pendingPatterns.sorted().map { String(format: "%02d", $0 + 1) }
+        if !patterns.isEmpty { lines.append("Patterns (\(patterns.count)): \(patterns.joined(separator: ", ")).") }
+        let cleared = connection.samplesClearedBySending
+        lines.append("What the Volca has there now will be replaced."
+            + (cleared > 0 ? " \(cleared) sample\(cleared == 1 ? "" : "s") on it will be erased, because the slot is empty in this library." : ""))
+        lines.append("Stop the Volca sequencer and keep USB and power connected. Samples go first, then patterns, and each one is read back and checked. Songs stay on your Mac.")
+        return lines.joined(separator: "\n\n")
     }
 }
 

@@ -13,7 +13,7 @@ swift test --package-path macOS
 open build/macOS/VolcaDesk.app
 ```
 
-Adjust `DEVELOPER_DIR` if Xcode is installed elsewhere. It can be omitted when the full Xcode installation is already selected. For iterative development, open `macOS/Package.swift` in Xcode and select the `VolcaDeskMac` executable scheme. The test suite has 77 tests and can run without connecting the instrument.
+Adjust `DEVELOPER_DIR` if Xcode is installed elsewhere. It can be omitted when the full Xcode installation is already selected. For iterative development, open `macOS/Package.swift` in Xcode and select the `VolcaDeskMac` executable scheme. The test suite has 84 tests and can run without connecting the instrument.
 
 The build script uses Swift's release configuration by default, creates `build/macOS/VolcaDesk.app`, includes the project license, and ad-hoc signs the bundle. Use `CONFIGURATION=debug` for a debug bundle. To validate the signature after building:
 

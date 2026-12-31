@@ -106,9 +106,7 @@ struct StatusLane: View {
         let samples = connection.pendingSamples.count
         let patterns = connection.pendingPatterns.count
         if connection.transferProgress == nil, samples + patterns > 0 {
-            let counts = [samples > 0 ? "\(samples) sample\(samples == 1 ? "" : "s")" : nil,
-                          patterns > 0 ? "\(patterns) pattern\(patterns == 1 ? "" : "s")" : nil].compactMap { $0 }
-            lane("\(counts.joined(separator: " and ")) changed, not sent") {
+            lane("\(MIDIConnection.countText(samples: samples, patterns: patterns)) changed, not sent") {
                 if samples > 0, let library = connection.library {
                     readout("\(formatBytes(library.audioBytes)) of \(formatBytes(VolcaLibrary.writableAudioBytes))")
                         .help("Sample memory this library needs on the Volca")

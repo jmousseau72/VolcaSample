@@ -7,16 +7,26 @@ struct PatternLanes<PartEditor: View>: View {
     let pattern: VolcaPattern
     let samples: [VolcaSample]
     let editable: Bool
-    let currentStep: Int?
+    /// True while the pattern plays or is paused.
+    let showsPlayhead: Bool
+    let isPlaying: Bool
+    let loops: Bool
+    /// How far the pattern has come at a moment in time, from 0 to 1.
+    let fraction: (Date) -> Double
+    /// The part whose sample is playing by itself.
+    let auditionedPart: Int?
     @Binding var selectedPart: Int
     @Binding var editedPart: Int?
     var isFocused: FocusState<Bool>.Binding
     let toggleStep: (Int) -> Void
     let toggleHit: (Int, Int) -> Void
     let toggleMute: (Int) -> Void
+    let audition: (Int) -> Void
     @ViewBuilder let partEditor: (Int) -> PartEditor
     @State private var cursor = StepCursor(part: 0, step: 0)
     @State private var openedByKeyboard = false
+    /// True just after an editor opened with the mouse closes.
+    @State private var refusesFocus = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,28 +35,65 @@ struct PatternLanes<PartEditor: View>: View {
             ForEach(pattern.tracks) { track in
                 let sample = samples[track.sampleIndex]
                 PartLane(track: track, activeSteps: pattern.activeSteps, sampleName: sample.name, editable: editable,
-                         isSelected: selectedPart == track.id, cursorStep: visibleCursor?.part == track.id ? visibleCursor?.step : nil,
+                         isSelected: selectedPart == track.id, isAuditioning: auditionedPart == track.id, cursorStep: visibleCursor?.part == track.id ? visibleCursor?.step : nil,
+                         audition: { click(StepCursor(part: track.id, step: StepCursor.name)) { selectedPart = track.id; audition(track.id) } },
                          open: { click(StepCursor(part: track.id, step: StepCursor.name)) { open(track.id) } },
                          toggleHit: { step in click(StepCursor(part: track.id, step: step)) { toggleHit(track.id, step) } },
                          toggleMute: { toggleMute(track.id) })
                     .equatable()
-                    .popover(isPresented: Binding(get: { editedPart == track.id }, set: { if !$0 { editedPart = nil } }),
-                             attachmentAnchor: .rect(.rect(CGRect(x: 0, y: 0, width: Theme.Layout.partName, height: Theme.Layout.stepCell))), arrowEdge: .trailing) {
-                        partEditor(track.id)
+                    .overlay(alignment: .leading) {
+                        // Lies over the lane's edit button, so that the editor points at it.
+                        Color.clear
+                            .frame(width: Theme.Layout.transportButton, height: Theme.Layout.transportButton)
+                            .popover(isPresented: Binding(get: { editedPart == track.id }, set: { if !$0 { editedPart = nil } }), arrowEdge: .trailing) {
+                                partEditor(track.id)
+                            }
+                            .padding(.leading, Theme.Layout.partName - Theme.Space.x8 - Theme.Layout.transportButton)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(editedPart != track.id)
                     }
             }
         }
-        .overlay { Playhead(step: currentStep) }
+        // Behind the lanes, so that the playhead never covers a dot.
+        .background {
+            ZStack {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: Theme.Layout.headerRow)
+                    ForEach(pattern.tracks) { _ in
+                        Color.clear.frame(maxHeight: .infinity).overlay(alignment: .top) { LaneRule() }
+                    }
+                }
+                if showsPlayhead {
+                    Playhead(steps: (0..<16).filter(pattern.isStepActive), isPlaying: isPlaying, loops: loops, fraction: fraction)
+                }
+            }
+        }
         .focusable()
         .focused(isFocused)
         .focusEffectDisabled()
         .onMoveCommand(perform: move)
         .onKeyPress(.space) { activate(); return .handled }
+        .onKeyPress(.return) {
+            guard editable, cursor.part != StepCursor.header, cursor.step == StepCursor.name else { return .ignored }
+            openedByKeyboard = true
+            open(cursor.part)
+            return .handled
+        }
         // The window focuses the lanes when they appear; Space should play until the user moves there.
         .onAppear { Task { isFocused.wrappedValue = false } }
         .onChange(of: editedPart) { _, part in
             // Closing the editor hands focus back here. Keep it only for the keyboard.
-            if part == nil, !openedByKeyboard { Task { isFocused.wrappedValue = false } }
+            guard part == nil, !openedByKeyboard else { return }
+            refusesFocus = true
+            Task {
+                isFocused.wrappedValue = false
+                // The focus comes back once the editor has finished closing.
+                try? await Task.sleep(for: .milliseconds(600))
+                refusesFocus = false
+            }
+        }
+        .onChange(of: isFocused.wrappedValue) { _, focused in
+            if focused, refusesFocus { Task { isFocused.wrappedValue = false } }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Steps")
@@ -79,9 +126,9 @@ struct PatternLanes<PartEditor: View>: View {
     }
 
     private func activate() {
+        if cursor.part != StepCursor.header, cursor.step == StepCursor.name { audition(cursor.part); return }
         guard editable else { return }
         if cursor.part == StepCursor.header { toggleStep(cursor.step) }
-        else if cursor.step == StepCursor.name { openedByKeyboard = true; open(cursor.part) }
         else { toggleHit(cursor.part, cursor.step) }
     }
 }
@@ -133,37 +180,53 @@ private struct PartLane: View, Equatable {
     let sampleName: String
     let editable: Bool
     let isSelected: Bool
+    let isAuditioning: Bool
     let cursorStep: Int?
+    let audition: () -> Void
     let open: () -> Void
     let toggleHit: (Int) -> Void
     let toggleMute: () -> Void
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
         a.track == b.track && a.activeSteps == b.activeSteps && a.sampleName == b.sampleName && a.editable == b.editable
-            && a.isSelected == b.isSelected && a.cursorStep == b.cursorStep
+            && a.isSelected == b.isSelected && a.isAuditioning == b.isAuditioning && a.cursorStep == b.cursorStep
     }
 
     var body: some View {
         HStack(spacing: 0) {
-            nameButton
+            HStack(spacing: 0) {
+                nameButton
+                TransportButton(symbol: "slider.horizontal.3", label: "Edit part \(track.id + 1)", showsFocus: false, action: open)
+                    .focusable(false)
+                    .disabled(!editable)
+                    .padding(.trailing, Theme.Space.x8)
+            }
+            .frame(width: Theme.Layout.partName)
             ForEach(0..<16, id: \.self) { step in cell(step) }
         }
         .frame(maxHeight: .infinity)
-        .overlay(alignment: .top) { LaneRule() }
     }
 
-    private var slot: String { String(format: "%03d", track.sampleIndex) }
+    /// The keyboard cursor selects the part it is on, so a bright name marks it without a ring.
     private var nameColor: Theme.Token { !track.enabled ? Theme.faint : isSelected ? Theme.ink : Theme.muted }
-    private var nameHelp: String { "\(sampleName)\(track.enabled ? "" : " · Muted"). Click to edit part \(track.id + 1)" }
+    private var nameHelp: String { "\(sampleName) · slot \(String(format: "%03d", track.sampleIndex))\(track.enabled ? "" : " · Muted")\nClick to hear it" }
 
     private var nameButton: some View {
-        Button(action: open) {
+        Button(action: audition) {
             HStack(spacing: 0) {
-                Text(slot).themeText(Theme.Text.readout)
+                Text("\(track.id + 1)").themeText(Theme.Text.readout)
                     .foregroundStyle(track.enabled ? Theme.soft : Theme.faint)
-                    .frame(width: Theme.Layout.slotNumber, alignment: .leading)
+                    .frame(width: Theme.Layout.partNumber, alignment: .leading)
                 HoverText(sampleName, role: Theme.Text.body,
                           color: nameColor)
+                if isAuditioning {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.system(size: Theme.Layout.speakerIcon))
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize()
+                        .padding(.leading, Theme.Space.x8)
+                        .accessibilityHidden(true)
+                }
                 Spacer(minLength: Theme.Space.x8)
             }
             .frame(minHeight: Theme.Layout.stepCell)
@@ -171,16 +234,15 @@ private struct PartLane: View, Equatable {
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .frame(width: Theme.Layout.partName)
-        .cursorRing(cursorStep == StepCursor.name)
         .help(nameHelp)
         .contextMenu {
+            Button("Audition Sample", action: audition)
             Button("Edit Part…", action: open).disabled(!editable)
             Button(track.enabled ? "Mute Part" : "Unmute Part", action: toggleMute).disabled(!editable)
         }
         .accessibilityLabel("Part \(track.id + 1), sample \(track.sampleIndex), \(sampleName)")
         .accessibilityValue(track.enabled ? "" : "Muted")
-        .accessibilityHint("Edits the part's sound")
+        .accessibilityHint("Plays the sample")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: track.enabled ? "Mute" : "Unmute", toggleMute)
     }
@@ -231,20 +293,38 @@ struct HoverText: View {
     }
 }
 
+/// It glides even with Reduce Motion on, because its movement is the timing it shows.
 private struct Playhead: View {
-    let step: Int?
+    /// The steps that play, in order.
+    let steps: [Int]
+    let isPlaying: Bool
+    let loops: Bool
+    let fraction: (Date) -> Double
 
     var body: some View {
         GeometryReader { geometry in
-            if let step {
-                let column = (geometry.size.width - Theme.Layout.partName) / 16
+            let column = (geometry.size.width - Theme.Layout.partName) / 16
+            TimelineView(.animation(paused: !isPlaying)) { context in
+                let position = position(at: context.date)
                 Rectangle().fill(Theme.ink)
                     .frame(width: Theme.Stroke.rule, height: geometry.size.height - Theme.Layout.headerRow)
-                    .offset(x: Theme.Layout.partName + column * (CGFloat(step) + 0.5) - Theme.Stroke.rule / 2, y: Theme.Layout.headerRow)
+                    .offset(x: Theme.Layout.partName + column * (position + 0.5) - Theme.Stroke.rule / 2, y: Theme.Layout.headerRow)
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// The line is on a dot when its step sounds. Halfway to a step that is not next to
+    /// it, as at the end of the pattern or before a skipped step, it crosses over.
+    private func position(at date: Date) -> Double {
+        guard !steps.isEmpty else { return 0 }
+        let progress = fraction(date) * Double(steps.count)
+        let index = min(steps.count - 1, Int(progress))
+        let phase = min(1, progress - Double(index))
+        if phase < 0.5 { return Double(steps[index]) + phase }
+        if index == steps.count - 1, !loops { return Double(steps[index]) + 0.5 }
+        return Double(steps[(index + 1) % steps.count]) - (1 - phase)
     }
 }
 

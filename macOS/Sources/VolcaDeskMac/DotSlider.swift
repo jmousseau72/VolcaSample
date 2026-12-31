@@ -12,6 +12,9 @@ struct DotSlider: View {
     /// Double-clicking the thumb returns here.
     var reset: Double?
 
+    @Environment(\.controlSize) private var controlSize
+
+    private var diameter: CGFloat { controlSize == .small ? Theme.Layout.smallSliderThumb : Theme.Layout.sliderThumb }
     private var increment: Double { step ?? (range.upperBound - range.lowerBound) / 100 }
 
     private func fraction(_ value: Double) -> CGFloat {
@@ -26,8 +29,8 @@ struct DotSlider: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let travel = max(1, geometry.size.width - Theme.Layout.sliderThumb)
-            let radius = Theme.Layout.sliderThumb / 2
+            let travel = max(1, geometry.size.width - diameter)
+            let radius = diameter / 2
             let thumb = radius + travel * fraction(value)
             let start = origin.map { radius + travel * fraction($0) } ?? 0
             ZStack(alignment: .leading) {
@@ -36,7 +39,7 @@ struct DotSlider: View {
                     .frame(width: abs(thumb - start), height: Theme.Stroke.strong)
                     .offset(x: min(thumb, start))
                 Circle().fill(Theme.ink)
-                    .frame(width: Theme.Layout.sliderThumb, height: Theme.Layout.sliderThumb)
+                    .frame(width: diameter, height: diameter)
                     .focusRing(Circle())
                     .offset(x: thumb - radius)
             }
@@ -47,7 +50,7 @@ struct DotSlider: View {
             })
             .simultaneousGesture(TapGesture(count: 2).onEnded { if let reset { value = reset } })
         }
-        .frame(height: Theme.Layout.target)
+        .frame(height: controlSize == .small ? Theme.Layout.smallSlider : Theme.Layout.target)
         .focusable()
         .focusEffectDisabled()
         .onMoveCommand { direction in

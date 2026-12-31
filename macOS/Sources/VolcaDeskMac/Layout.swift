@@ -37,9 +37,12 @@ struct LaneScroll<Content: View>: View {
             ScrollView {
                 LazyVStack(spacing: 0) { content }
                     .frame(width: column.size.width)
+                    .padding(.leading, Theme.Space.x8)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(width: column.size.width + Theme.Layout.scrollGutter)
+            // The scroll view cuts off what is outside it, so it also leaves room for a lane's outline on the left.
+            .frame(width: column.size.width + Theme.Layout.scrollGutter + Theme.Space.x8)
+            .offset(x: -Theme.Space.x8)
         }
     }
 }
@@ -73,11 +76,14 @@ struct ColumnHeader: View {
 private struct FocusRing<Outline: InsettableShape>: ViewModifier {
     let outline: Outline
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.controlSize) private var controlSize
 
     func body(content: Content) -> some View {
         content.overlay {
             if isFocused {
-                outline.strokeBorder(Theme.ink, lineWidth: Theme.Stroke.strong).padding(-Theme.Space.x4)
+                // A thinner ring keeps the same gap around a small control.
+                let line = controlSize == .small ? Theme.Stroke.rule : Theme.Stroke.strong
+                outline.strokeBorder(Theme.ink, lineWidth: line).padding(-Theme.Stroke.strong - line)
             }
         }
     }
@@ -101,11 +107,12 @@ struct TextButtonStyle: ButtonStyle {
         let color: Theme.Token
         let role: Theme.TypeRole
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.controlSize) private var controlSize
         @State private var isHovered = false
 
         var body: some View {
             configuration.label
-                .themeText(role)
+                .themeText(controlSize == .small ? Theme.Text.small : role)
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(!isEnabled ? Theme.faint : isHovered ? Theme.ink : color)
@@ -134,16 +141,22 @@ struct PillButtonStyle: ButtonStyle {
         let configuration: Configuration
         let style: PillButtonStyle
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.controlSize) private var controlSize
         @State private var isHovered = false
+
+        private var isSmall: Bool { controlSize == .small }
+        private var isPrimary: Bool { style.height == Theme.Layout.primaryPill }
+        private var role: Theme.TypeRole { !isSmall ? style.role : isPrimary ? Theme.Text.smallStrong : Theme.Text.pill }
+        private var height: CGFloat { !isSmall ? style.height : isPrimary ? Theme.Layout.smallPrimaryPill : Theme.Layout.smallPill }
 
         var body: some View {
             configuration.label
-                .themeText(style.role)
+                .themeText(role)
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(!isEnabled ? Theme.faint : style.kind == .filled ? Theme.bg : style.kind == .off && !isHovered ? Theme.muted : Theme.ink)
-                .padding(.horizontal, style.padding)
-                .frame(height: style.height)
+                .padding(.horizontal, !isSmall ? style.padding : isPrimary ? Theme.Space.x12 : Theme.Space.x8)
+                .frame(height: height)
                 .background { if style.kind == .filled && isEnabled { Capsule().fill(Theme.ink) } }
                 .overlay { Capsule().strokeBorder(style.kind == .outline ? Theme.faint : style.kind == .off || !isEnabled ? Theme.line : Theme.ink, lineWidth: Theme.Stroke.rule) }
                 .opacity(configuration.isPressed ? Theme.Opacity.pressed : 1)
@@ -184,6 +197,52 @@ struct RoundPlayButton: View {
                 .opacity(configuration.isPressed ? Theme.Opacity.pressed : 1)
                 .contentShape(Circle())
                 .focusRing(Circle())
+        }
+    }
+}
+
+/// A small icon beside the play button, such as stop.
+struct TransportButton: View {
+    let symbol: String
+    let label: String
+    var glyph = Theme.Layout.transportGlyph
+    /// Off inside a focusable container, whose focus every control in it would draw.
+    var showsFocus = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Image(systemName: symbol) }
+            .buttonStyle(TransportStyle(glyph: glyph, showsFocus: showsFocus))
+            .help(label)
+            .accessibilityLabel(label)
+    }
+
+    private struct TransportStyle: ButtonStyle {
+        let glyph: CGFloat
+        let showsFocus: Bool
+
+        func makeBody(configuration: Configuration) -> some View { Glyph(configuration: configuration, size: glyph, showsFocus: showsFocus) }
+
+        private struct Glyph: View {
+            let configuration: Configuration
+            let size: CGFloat
+            let showsFocus: Bool
+            @Environment(\.isEnabled) private var isEnabled
+            @State private var isHovered = false
+
+            var body: some View {
+                if showsFocus { icon.focusRing(Circle()) } else { icon }
+            }
+
+            private var icon: some View {
+                configuration.label
+                    .font(.system(size: size))
+                    .foregroundStyle(!isEnabled ? Theme.faint : isHovered ? Theme.ink : Theme.muted)
+                    .frame(width: Theme.Layout.transportButton, height: Theme.Layout.transportButton)
+                    .opacity(configuration.isPressed ? Theme.Opacity.pressed : 1)
+                    .contentShape(Rectangle())
+                    .onHover { isHovered = $0 }
+            }
         }
     }
 }

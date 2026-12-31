@@ -101,14 +101,15 @@ final class MIDIConnection: ObservableObject {
 
     private var idle: Bool { !isBusy && !isTransmittingSysEx && fileOperation == nil }
     var canCheck: Bool { ports != nil && idle }
-    private var hasStagedChanges: Bool { !pendingSamples.isEmpty || !pendingPatterns.isEmpty }
+    var hasStagedChanges: Bool { !pendingSamples.isEmpty || !pendingPatterns.isEmpty }
     var canRead: Bool { ports != nil && idle && !hasStagedChanges }
     var canEditSamples: Bool { library != nil && idle && uncertainSamples.isSubset(of: pendingSamples) }
     var canEditPatterns: Bool { library != nil && idle && uncertainPatterns.isSubset(of: pendingPatterns) }
-    var canTransfer: Bool { ports != nil && canEditSamples && !requiresDeviceComparison && !pendingSamples.isEmpty && (library?.audioBytes ?? 0) <= VolcaLibrary.writableAudioBytes }
-    var canTransferPatterns: Bool { ports != nil && canEditPatterns && !requiresDeviceComparison && !pendingPatterns.isEmpty }
+    var isOverSampleMemory: Bool { !pendingSamples.isEmpty && (library?.audioBytes ?? 0) > VolcaLibrary.writableAudioBytes }
+    var canSend: Bool { ports != nil && canEditSamples && canEditPatterns && !requiresDeviceComparison && hasStagedChanges && !isOverSampleMemory }
     var canCompareLocalLibrary: Bool { ports != nil && canEditSamples && canEditPatterns && requiresDeviceComparison && library?.isComplete == true }
     var canOpenLibrary: Bool { idle }
+    var canCloseLibrary: Bool { idle && library != nil }
     var canSaveLibrary: Bool { idle && library?.isComplete == true }
     var canExportAudio: Bool { idle && library != nil }
     var canExportLibrary: Bool { canExportAudio && library?.isComplete == true }
@@ -256,20 +257,47 @@ final class MIDIConnection: ObservableObject {
             defer { fileOperation = nil }
             do {
                 let loaded = try await Task.detached(priority: .userInitiated) { try VolcaLibraryArchive.read(from: url) }.value
-                libraryFileURL = url
-                savedLibrary = loaded
-                originals = [:]
-                pendingSamples = []
-                uncertainSamples = []
-                resetPatternTracking()
-                requiresDeviceComparison = true
-                readError = nil
-                transferFailed = false
-                transferMessage = nil
-                library = loaded
+                show(loaded, from: url)
                 record("Opened \(url.lastPathComponent): \(loaded.occupiedCount) samples, 16 patterns.")
             } catch { fileError = error.localizedDescription }
         }
+    }
+
+    /// Starts with empty slots and blank patterns. Nothing on the Volca changes.
+    func newLibrary() {
+        guard canOpenLibrary else { return }
+        Task {
+            guard await confirmLibraryReplacement(action: "Create New Library"), canOpenLibrary else { return }
+            do {
+                show(try VolcaLibrary.empty(), from: nil)
+                record("Created an empty library.")
+            } catch { fileError = error.localizedDescription }
+        }
+    }
+
+    /// Back to the first screen. Nothing on the Volca changes.
+    func closeLibrary() {
+        guard canCloseLibrary else { return }
+        Task {
+            guard await confirmLibraryReplacement(action: "Close", heading: "Close this library?"), canCloseLibrary else { return }
+            show(nil, from: nil)
+            record("Closed the library.")
+        }
+    }
+
+    /// A library that did not come from the Volca must be compared before it can be sent.
+    private func show(_ next: VolcaLibrary?, from url: URL?) {
+        libraryFileURL = url
+        savedLibrary = next
+        originals = [:]
+        pendingSamples = []
+        uncertainSamples = []
+        resetPatternTracking()
+        requiresDeviceComparison = next != nil
+        readError = nil
+        transferFailed = false
+        transferMessage = nil
+        library = next
     }
 
     func saveLibrary(asNew: Bool = false) {
@@ -449,6 +477,25 @@ final class MIDIConnection: ObservableObject {
         }
     }
 
+    // MARK: Full backup
+
+    func backUp(songs: [LibraryBackup.Song], tempo: Int, reverbMix: Double) {
+        guard canExportLibrary, let snapshot = library else { return }
+        let count = songs.count == 1 ? "1 song" : "\(songs.count) songs"
+        guard let (parent, mapping) = chooseMIDIFolder(title: "Full Backup", prompt: "Back Up",
+                                                      message: "Save the library, \(count), and WAV and MIDI copies in a new dated folder. Patterns play at \(tempo) BPM. Nothing is sent to the Volca."),
+              canExportLibrary else { return }
+        let name = libraryFileURL?.deletingPathExtension().lastPathComponent ?? "Volca Sample 2 Library"
+        prepareFolderExport(total: LibraryBackup.stepCount(snapshot, songs: songs))
+        startFileExport(message: "Backing up…", render: { [weak self] in
+            try await LibraryBackup.write(snapshot, songs: songs, tempo: tempo, reverbMix: reverbMix, mapping: mapping, in: parent, name: name) { progress in
+                await self?.updateBatchExportProgress(progress)
+            }
+        }) { result in
+            self.finishFolderExport(directory: result.directory, message: "Backed up \(result.sampleCount) samples, 16 patterns and \(count)")
+        }
+    }
+
     // MARK: Song exports
 
     func exportSongMix(_ song: VolcaSong, reverbMix: Double) {
@@ -511,8 +558,9 @@ final class MIDIConnection: ObservableObject {
         }
     }
 
-    private func chooseMIDIFolder(title: String, message: String) -> (URL, MIDIExport.Mapping)? {
+    private func chooseMIDIFolder(title: String, prompt: String = "Export", message: String) -> (URL, MIDIExport.Mapping)? {
         let panel = exportFolderPanel(title: title, message: message)
+        panel.prompt = prompt
         let mapping = addMappingChoice(to: panel)
         guard panel.runModal() == .OK, let parent = panel.url, let selected = mapping() else { return nil }
         return (parent, selected)
@@ -668,67 +716,59 @@ final class MIDIConnection: ObservableObject {
         library = next
     }
 
-    func transferSamples() {
-        guard canTransfer, let ports, let library else { return }
-        let targets = library.samples.filter { pendingSamples.contains($0.id) }
-        let baseline = originals
+    /// Sends every staged change: samples first, then the patterns that may use them.
+    func sendChanges() {
+        guard canSend, let ports, let library else { return }
+        let samples = library.samples.filter { pendingSamples.contains($0.id) }
+        let patterns = library.patterns.filter { pendingPatterns.contains($0.id) }
+        let sampleOriginals = originals
+        let patternOriginals = originalPatterns
         stopAfterSlot = false
         transferFailed = false
         transferMessage = nil
-        transferProgress = SampleTransferProgress(completed: 0, total: 200 + targets.count, detail: "Identifying Volca…")
+        transferProgress = SampleTransferProgress(completed: 0, total: 1, detail: "Identifying Volca…")
         beginOperation(ports) { [weak self] in
             guard let self else { return }
             let channel = try await self.identify()
             self.state = .connected(channel)
-            let startCount = targets.count
-            try await VolcaSampleWriter.transfer(channel: channel, desired: targets, originals: baseline,
+            try await VolcaLibraryWriter.transfer(channel: channel, samples: samples, sampleOriginals: sampleOriginals,
+                patterns: patterns, patternOriginals: patternOriginals,
                 query: self.query, send: self.sendWrite, shouldStop: { self.stopAfterSlot },
-                progress: { self.transferProgress = $0 }, starting: { slot in
+                progress: { self.transferProgress = $0 }, startingSample: { slot in
                     self.uncertainSamples.insert(slot)
-                }, verified: { sample in
+                }, verifiedSample: { sample in
                     self.originals.removeValue(forKey: sample.id)
                     self.pendingSamples.remove(sample.id)
                     self.uncertainSamples.remove(sample.id)
                     self.record(String(format: "Verified write to sample slot %03d (%d PCM bytes).", sample.id, sample.audioByteCount))
-                })
-            let verified = startCount - self.pendingSamples.count
-            self.transferMessage = self.stopAfterSlot && !self.pendingSamples.isEmpty
-                ? "Transfer stopped. \(verified) of \(startCount) slots verified."
-                : "\(verified) sample slot\(verified == 1 ? "" : "s") transferred and verified."
-            self.record(self.transferMessage!)
-            self.transferProgress = nil
-        }
-    }
-
-    func transferPatterns() {
-        guard canTransferPatterns, let ports, let library else { return }
-        let targets = library.patterns.filter { pendingPatterns.contains($0.id) }
-        let baseline = originalPatterns
-        stopAfterSlot = false
-        transferFailed = false
-        transferMessage = nil
-        transferProgress = SampleTransferProgress(completed: 0, total: targets.count * 2, detail: "Identifying Volca…")
-        beginOperation(ports) { [weak self] in
-            guard let self else { return }
-            let channel = try await self.identify()
-            self.state = .connected(channel)
-            try await VolcaPatternWriter.transfer(channel: channel, desired: targets, originals: baseline,
-                query: self.query, send: self.sendWrite, shouldStop: { self.stopAfterSlot },
-                progress: { self.transferProgress = $0 }, starting: { index in
+                }, startingPattern: { index in
                     self.uncertainPatterns.insert(index)
-                }, verified: { pattern in
+                }, verifiedPattern: { pattern in
                     self.originalPatterns.removeValue(forKey: pattern.id)
                     self.pendingPatterns.remove(pattern.id)
                     self.uncertainPatterns.remove(pattern.id)
                     self.record(String(format: "Verified write to pattern %02d (%d bytes).", pattern.id + 1, pattern.raw.count))
                 })
-            let verified = targets.count - self.pendingPatterns.count
-            self.transferMessage = self.stopAfterSlot && !self.pendingPatterns.isEmpty
-                ? "Transfer stopped. \(verified) of \(targets.count) patterns verified."
-                : "\(verified) pattern\(verified == 1 ? "" : "s") transferred and verified."
+            let sent = Self.countText(samples: samples.count - self.pendingSamples.count, patterns: patterns.count - self.pendingPatterns.count)
+            self.transferMessage = self.hasStagedChanges
+                ? "Transfer stopped. \(sent) of \(Self.countText(samples: samples.count, patterns: patterns.count)) sent and verified."
+                : "\(sent) sent and verified."
             self.record(self.transferMessage!)
             self.transferProgress = nil
         }
+    }
+
+    /// For example "3 samples and 1 pattern". Leaves out a kind with none.
+    static func countText(samples: Int, patterns: Int) -> String {
+        let parts = [samples > 0 ? "\(samples) sample\(samples == 1 ? "" : "s")" : nil,
+                     patterns > 0 ? "\(patterns) pattern\(patterns == 1 ? "" : "s")" : nil].compactMap { $0 }
+        return parts.isEmpty ? "Nothing" : parts.joined(separator: " and ")
+    }
+
+    /// Staged slots that Send would empty on the Volca although they hold a sample there.
+    var samplesClearedBySending: Int {
+        guard let library else { return 0 }
+        return originals.filter { !$0.value.isEmpty && library.samples[$0.key].isEmpty }.count
     }
 
     func stopTransfer() {

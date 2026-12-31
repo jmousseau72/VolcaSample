@@ -105,6 +105,7 @@ struct LaneMenu<Value: Hashable, Options: View>: View {
     @Binding var selection: Value
     @ViewBuilder let options: Options
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
     @State private var isHovered = false
 
     var body: some View {
@@ -114,7 +115,7 @@ struct LaneMenu<Value: Hashable, Options: View>: View {
                 .labelsHidden()
         } label: {
             HStack(spacing: Theme.Space.x8) {
-                Text(value).themeText(Theme.Text.body).lineLimit(1).truncationMode(.tail)
+                Text(value).themeText(controlSize == .small ? Theme.Text.small : Theme.Text.body).lineLimit(1).truncationMode(.tail)
                     .foregroundStyle(!isEnabled ? Theme.faint : isHovered ? Theme.ink : Theme.muted)
                 Image(systemName: "chevron.down").font(Theme.Text.step.font)
                     .foregroundStyle(isEnabled ? Theme.soft : Theme.faint)

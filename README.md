@@ -43,7 +43,7 @@ The build script creates a locally ad-hoc-signed application bundle. See [macOS 
 1. Connect a Volca Sample 2 by USB and open VolcaDesk. Select **Device** to confirm the device and MIDI channel.
 2. Select **Receive** (Command+D) to retrieve the library. After the audio download completes, use **File → Save Library As…** (Shift+Command+S) to keep a backup. You can also open an existing `.vlcspllib` file without hardware to work locally.
 3. In **Samples**, import, edit and audition audio. In **Patterns**, choose **File → New Pattern…** to start a blank sequence, or **File → Import MIDI…** to convert a DAW file. Edit the step grid and sample parameters, then play the preview.
-4. If the working library was opened from disk, select **Compare** before sending. Select **Send** in **Samples** or **Patterns**, review the listed slots and confirm. Each changed item is read back and compared with the intended data.
+4. If the working library was opened from disk, select **Compare** before sending. Select **Send**, review the listed samples and patterns and confirm. Samples go first. Each changed item is read back and compared with the intended data.
 5. In **Song**, choose patterns to add them one after another, set their repeats, and play the result.
 6. Use the export commands in the **File** menu to render your work into WAV or MIDI files for a DAW.
 
@@ -51,7 +51,7 @@ The complete guide is in the app, under **Help → VolcaDesk Help** (Command+?).
 
 ### Validation
 
-The Mac test suite passes 77 automated tests. Physical Volca Sample 2 checks verified complete reads of 150 and 151 occupied samples, conversion and sample uploads, library round trips, and exact pattern upload/readback for edited, MIDI-imported and newly created sequences. Temporary diagnostic writes were restored and independently checked against their original device data. See [testing and hardware results](docs/TESTING.md#native-macos-validation).
+The Mac test suite passes 84 automated tests. Physical Volca Sample 2 checks verified complete reads of 150 and 151 occupied samples, conversion and sample uploads, library round trips, and exact pattern upload/readback for edited, MIDI-imported and newly created sequences. Temporary diagnostic writes were restored and independently checked against their original device data. See [testing and hardware results](docs/TESTING.md#native-macos-validation).
 
 ## Original Windows and Web editions
 

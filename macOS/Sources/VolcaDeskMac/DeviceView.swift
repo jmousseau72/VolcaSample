@@ -3,6 +3,7 @@ import VolcaCore
 
 struct DeviceView: View {
     @ObservedObject var connection: MIDIConnection
+    @AppStorage("showActivity") private var showActivity = true
 
     private var isConnected: Bool { if case .connected = connection.state { return true }; return false }
 
@@ -41,19 +42,29 @@ struct DeviceView: View {
             lane("Input", value: connection.ports?.input.name ?? names(.input))
             lane("Output", value: connection.ports?.output.name ?? names(.output))
             lane("Channel", value: channel)
-            header("Activity") { EmptyView() }
+            Button { showActivity.toggle() } label: { ActivityHeader(isExpanded: showActivity) }
+                .buttonStyle(.plain)
+                .focusEffectDisabled()
+                .help(showActivity ? "Hide the activity list" : "Show the activity list")
+                .accessibilityLabel("Activity")
+                .accessibilityValue(showActivity ? "Expanded" : "Collapsed")
+                .accessibilityAddTraits(.isHeader)
                 .padding(.top, Theme.Space.x36)
             LaneRule()
-            LaneScroll {
-                ForEach(connection.activity.reversed()) { entry in
-                    row {
-                        Text(entry.date, format: .dateTime.hour().minute().second())
-                            .themeText(Theme.Text.readout)
-                    } value: {
-                        Text(entry.message).textSelection(.enabled).help(entry.message)
+            if showActivity {
+                LaneScroll {
+                    ForEach(connection.activity.reversed()) { entry in
+                        row {
+                            Text(entry.date, format: .dateTime.hour().minute().second())
+                                .themeText(Theme.Text.readout)
+                        } value: {
+                            Text(entry.message).textSelection(.enabled).help(entry.message)
+                        }
+                        .overlay(alignment: .bottom) { LaneRule() }
                     }
-                    .overlay(alignment: .bottom) { LaneRule() }
                 }
+            } else {
+                Spacer(minLength: 0)
             }
         }
     }
@@ -107,5 +118,26 @@ struct DeviceView: View {
             Spacer(minLength: 0)
         }
         .frame(height: Theme.Layout.deviceLane)
+    }
+}
+
+/// The whole row opens and closes the list.
+private struct ActivityHeader: View {
+    let isExpanded: Bool
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(spacing: Theme.Space.x8) {
+            Text("Activity").themeText(Theme.Text.small)
+            Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                .font(Theme.Text.step.font)
+                .frame(width: Theme.Space.x12)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(isHovered ? Theme.ink : Theme.soft)
+        .frame(height: Theme.Layout.headerRow)
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .focusRing(RoundedRectangle(cornerRadius: Theme.Radius.pad))
     }
 }

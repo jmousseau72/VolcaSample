@@ -17,10 +17,10 @@ open build/macOS/VolcaDesk.app
 2. W **Samples** wybierz **Import Audio**. Konwerter systemowy przygotuje mono PCM 16 bit, 31 250 Hz. Możesz edytować nazwę, przyciąć, odwrócić lub znormalizować sampel i odsłuchać wynik.
 3. W **Patterns** wybierz **File → New Pattern…**, określ slot, nazwę, liczbę aktywnych kroków (1–16) i sample dla dziesięciu tracków. Dodaj uderzenia w siatce i edytuj parametry tracków. **Import MIDI…** pozwala również wczytać plik MIDI typu 0 lub 1 z DAW i podzielić go na kolejne 16-krokowe patterny.
 4. Odsłuchaj pattern lokalnie z obwiedniami, filtrem hi cut, motion i pogłosem. Command+Z oraz Shift+Command+Z cofają i ponawiają edycję wybranego patternu. Zapisz zmiany przez Command+S.
-5. Jeśli bibliotekę otwarto z dysku, użyj **Compare**. Wybierz **Send** w **Samples** dla sampli lub w **Patterns** dla patternów i sprawdź numery slotów. Aplikacja weryfikuje pełne dane po ponownym odczycie. W razie potrzeby wyślij sample przed patternami, które ich używają.
+5. Jeśli bibliotekę otwarto z dysku, użyj **Compare**. Wybierz **Send** i sprawdź numery slotów i patternów. Aplikacja weryfikuje pełne dane po ponownym odczycie. Sample są wysyłane przed patternami.
 6. Eksportuj pliki WAV sampli, miksy patternów, osobne pliki stem lub MIDI całych patternów i tracków. Opcje **Batch WAV Export…** i **Batch MIDI Export…** obejmują całą bibliotekę.
 
-Wersja macOS jest na etapie rozwoju. Wszystkie 77 testów automatycznych przeszło pomyślnie. Próby na urządzeniu potwierdziły odczyt biblioteki, konwersję i transfer sampli oraz import MIDI i tworzenie nowych patternów z pełną weryfikacją. Tymczasowe zmiany na Volce zostały cofnięte. Szczegóły i instrukcje znajdują się w [dokumentacji macOS](../macOS/README.md) i [opisie testów](TESTING.md#native-macos-validation).
+Wersja macOS jest na etapie rozwoju. Wszystkie 84 testy automatyczne przeszły pomyślnie. Próby na urządzeniu potwierdziły odczyt biblioteki, konwersję i transfer sampli oraz import MIDI i tworzenie nowych patternów z pełną weryfikacją. Tymczasowe zmiany na Volce zostały cofnięte. Szczegóły i instrukcje znajdują się w [dokumentacji macOS](../macOS/README.md) i [opisie testów](TESTING.md#native-macos-validation).
 
 ## Wersja Windows 0.2.75 beta i Web (oryginalny VolcaDesk)
 
