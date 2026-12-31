@@ -9,6 +9,7 @@ struct NewPatternView: View {
     @State private var stepCount = 16
     @State private var sampleSlots: [Int]
     @State private var error: String?
+    @FocusState private var nameFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
     init(library: VolcaLibrary, destination: VolcaPattern, apply: @escaping (VolcaPattern, VolcaPattern) throws -> Void) {
@@ -27,92 +28,107 @@ struct NewPatternView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x16) {
-            VStack(alignment: .leading, spacing: Theme.Space.x4) {
-                Text("New Pattern").themeText(Theme.Text.titleSmall)
-                Text("Create a blank sequence with ten parts and neutral sound settings.")
-                    .themeText(Theme.Text.body).foregroundStyle(Theme.muted)
-            }
-
-            VStack(alignment: .leading, spacing: Theme.Space.x12) {
-                HStack {
-                    TextField("Name", text: $name).textFieldStyle(.roundedBorder)
-                    Text("\(name.utf8.count)/32").themeText(Theme.Text.readout)
-                        .foregroundStyle(validName ? Theme.muted : Theme.ink)
-                }
-                if !validName {
-                    Text("Enter 1–32 printable ASCII characters.")
-                        .themeText(Theme.Text.small).foregroundStyle(Theme.ink)
-                }
-                HStack(spacing: Theme.Space.x16) {
-                    Picker("Destination", selection: $destination) {
-                        ForEach(library.patterns) { pattern in
-                            Text(String(format: "%02d · %@ · %d hits", pattern.id + 1, pattern.displayName, pattern.hitCount)).tag(pattern.id)
-                        }
+        VStack(alignment: .leading, spacing: 0) {
+            SheetTitleField(caption: "New pattern · name", label: "Pattern name", name: $name, limit: 32, isFocused: $nameFocused, submit: create)
+            Text(validName ? "Create a blank sequence with ten parts and neutral sound settings." : "Enter 1–32 printable ASCII characters.")
+                .themeText(Theme.Text.body).foregroundStyle(validName ? Theme.soft : Theme.ink)
+                .padding(.top, Theme.Space.x8)
+            VStack(spacing: 0) {
+                lane("Destination") {
+                    LaneMenu(label: "Destination", value: describe(target), selection: $destination) {
+                        ForEach(library.patterns) { pattern in Text(describe(pattern)).tag(pattern.id) }
                     }
-                    Stepper(value: $stepCount, in: 1...16) {
-                        Text("\(stepCount) active steps").themeText(Theme.Text.readout).monospacedDigit()
+                }
+                lane("Active steps") {
+                    LaneStepper(label: "Active steps", value: $stepCount, range: 1...16) {
+                        Text("\(stepCount)").frame(width: Theme.Layout.target)
                     }
-                    .fixedSize().accessibilityLabel("Active steps")
+                    // Lines the minus sign up with the text above.
+                    .padding(.leading, -Theme.Space.x8)
+                    Spacer(minLength: 0)
                 }
             }
-            .padding(Theme.Space.x12)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
-
-            VStack(alignment: .leading, spacing: Theme.Space.x12) {
-                HStack {
-                    Text("Sample assignments").themeText(Theme.Text.bodyStrong)
-                    Spacer()
-                    Button("Reset Assignments") {
-                        sampleSlots = PatternEdit.initialSampleSlots(availableSlots: occupiedSamples.map(\.id))
-                    }
+            .overlay(alignment: .bottom) { LaneRule() }
+            .padding(.top, Theme.Space.x20)
+            HStack {
+                Text("Sample assignments").themeText(Theme.Text.small).foregroundStyle(Theme.soft).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("Reset assignments") {
+                    sampleSlots = PatternEdit.initialSampleSlots(availableSlots: occupiedSamples.map(\.id))
                 }
-                if occupiedSamples.isEmpty {
-                    Text("The library has no samples yet. Assign slots now and import audio before auditioning.")
-                        .themeText(Theme.Text.small).foregroundStyle(Theme.ink)
-                }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Space.x16), GridItem(.flexible())], spacing: Theme.Space.x12) {
-                    ForEach(0..<10, id: \.self) { part in
-                        HStack(spacing: Theme.Space.x8) {
-                            Text(String(format: "%02d", part + 1)).themeText(Theme.Text.readout)
-                                .foregroundStyle(Theme.muted)
-                            Picker("Sample for part \(part + 1)", selection: $sampleSlots[part]) {
-                                ForEach(sampleChoices) { sample in
-                                    Text(String(format: "%03d · %@", sample.id, sample.name)).tag(sample.id)
-                                }
-                            }
-                            .labelsHidden().frame(maxWidth: .infinity)
-                        }
-                    }
-                }
+                .buttonStyle(TextButtonStyle(role: Theme.Text.small))
             }
-            .padding(Theme.Space.x12)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
-
-            Label(String(format: "Pattern %02d · %@ will be replaced in the working library. Undo restores its original settings.", target.id + 1, target.displayName),
-                  systemImage: target.hitCount == 0 && target.name == "Init Pattern" ? "info.circle" : "exclamationmark.circle")
+            .frame(height: Theme.Layout.headerRow)
+            .padding(.top, Theme.Space.x20)
+            if occupiedSamples.isEmpty {
+                Text("The library has no samples yet. Assign slots now and import audio before auditioning.")
+                    .themeText(Theme.Text.small).padding(.bottom, Theme.Space.x8)
+            }
+            HStack(spacing: Theme.Space.x32) {
+                assignments(0..<5)
+                assignments(5..<10)
+            }
+            Text(String(format: "Pattern %02d · %@ will be replaced in the working library. Undo restores its original settings.", target.id + 1, target.displayName))
                 .themeText(Theme.Text.small)
                 .foregroundStyle(target.hitCount == 0 && target.name == "Init Pattern" ? Theme.muted : Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Create Pattern") {
-                    do {
-                        let draft = try PatternEdit(blankIn: target, name: name, stepCount: stepCount, sampleSlots: sampleSlots)
-                        try apply(draft.pattern(), target)
-                        dismiss()
-                    } catch { self.error = error.localizedDescription }
-                }
-                .disabled(!validName)
-                .buttonStyle(.filled).keyboardShortcut(.defaultAction)
-            }
+                .padding(.top, Theme.Space.x16)
+            SheetFooter(action: "Create pattern", isEnabled: validName, perform: create, cancel: { dismiss() }) { EmptyView() }
+                .padding(.top, Theme.Space.x28)
         }
-        .padding(Theme.Space.x24)
-        .frame(width: 660)
+        .padding(Theme.Space.x32)
+        .frame(width: Theme.Layout.newPatternSheet)
         .themeGround()
+        .focusEffectDisabled()
+        .onAppear { nameFocused = true }
         .alert("Pattern creation failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) { error = nil }
         } message: { Text(error ?? "") }
+    }
+
+    private func create() {
+        guard validName else { return }
+        do {
+            let draft = try PatternEdit(blankIn: target, name: name, stepCount: stepCount, sampleSlots: sampleSlots)
+            try apply(draft.pattern(), target)
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func describe(_ pattern: VolcaPattern) -> String {
+        String(format: "%02d · %@ · %d hits", pattern.id + 1, pattern.displayName, pattern.hitCount)
+    }
+
+    private func lane(_ label: String, @ViewBuilder control: () -> some View) -> some View {
+        HStack(spacing: 0) {
+            Text(label).themeText(Theme.Text.body).accessibilityHidden(true)
+                .frame(width: Theme.Layout.editLabel, alignment: .leading)
+            control()
+        }
+        .frame(height: Theme.Layout.editLane)
+        .overlay(alignment: .top) { LaneRule() }
+    }
+
+    private func assignments(_ parts: Range<Int>) -> some View {
+        VStack(spacing: 0) {
+            ForEach(parts, id: \.self) { part in
+                HStack(spacing: 0) {
+                    Text(String(format: "%02d", part + 1)).themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
+                        .accessibilityHidden(true)
+                        .frame(width: Theme.Layout.slotNumber, alignment: .leading)
+                    LaneMenu(label: "Sample for part \(part + 1)", value: sampleName(sampleSlots[part]), selection: $sampleSlots[part]) {
+                        ForEach(sampleChoices) { sample in Text(sampleName(sample.id)).tag(sample.id) }
+                    }
+                }
+                .frame(height: Theme.Layout.sampleLane)
+                .overlay(alignment: .top) { LaneRule() }
+            }
+        }
+        .overlay(alignment: .bottom) { LaneRule() }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func sampleName(_ slot: Int) -> String {
+        String(format: "%03d · %@", slot, library.samples[slot].name)
     }
 }

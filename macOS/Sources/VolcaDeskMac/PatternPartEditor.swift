@@ -125,6 +125,7 @@ struct PatternNameEditor: View {
     let apply: (String) throws -> Void
     @State private var name: String
     @State private var error: String?
+    @FocusState private var nameFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
     init(pattern: VolcaPattern, apply: @escaping (String) throws -> Void) {
@@ -134,27 +135,23 @@ struct PatternNameEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x16) {
-            Text(String(format: "Rename pattern %02d", pattern.id + 1)).themeText(Theme.Text.titleSmall)
-            HStack {
-                TextField("Pattern name", text: $name)
-                Text("\(name.utf8.count)/32").themeText(Theme.Text.readout)
-                    .foregroundStyle(name.utf8.count > 32 ? Theme.ink : Theme.muted)
-            }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Apply Name") {
-                    do { try apply(name); dismiss() }
-                    catch { self.error = error.localizedDescription }
-                }.buttonStyle(.filled).keyboardShortcut(.defaultAction)
-            }
+        VStack(alignment: .leading, spacing: Theme.Space.x32) {
+            SheetTitleField(caption: String(format: "Pattern %02d · name", pattern.id + 1), label: "Pattern name", name: $name, limit: 32,
+                            isFocused: $nameFocused, submit: applyName)
+            SheetFooter(action: "Apply name", perform: applyName, cancel: { dismiss() }) { EmptyView() }
         }
-        .padding(Theme.Space.x24)
-        .frame(width: 420)
+        .padding(Theme.Space.x32)
+        .frame(width: Theme.Layout.renameSheet)
         .themeGround()
+        .focusEffectDisabled()
+        .onAppear { nameFocused = true }
         .alert("Pattern rename failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) { error = nil }
         } message: { Text(error ?? "") }
+    }
+
+    private func applyName() {
+        do { try apply(name); dismiss() }
+        catch { self.error = error.localizedDescription }
     }
 }

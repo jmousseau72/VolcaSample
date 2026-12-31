@@ -42,37 +42,31 @@ struct MIDIPatternImportView: View {
 
     var body: some View {
         let conversion = candidate
-        VStack(alignment: .leading, spacing: Theme.Space.x16) {
-            VStack(alignment: .leading, spacing: Theme.Space.x4) {
-                Text("Import MIDI").themeText(Theme.Text.titleSmall)
-                Text("\(sequence.name) · \(sequence.notes.count) note triggers · \(grid.sectionCount) section\(grid.sectionCount == 1 ? "" : "s")")
-                    .themeText(Theme.Text.body).foregroundStyle(Theme.muted).lineLimit(1)
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Import MIDI").themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.x16) {
+                Text(sequence.name).themeText(Theme.Text.titleSmall).lineLimit(1).help(sequence.name)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Text("\(sequence.notes.count) note triggers · \(grid.sectionCount) section\(grid.sectionCount == 1 ? "" : "s")")
+                    .themeText(Theme.Text.readout).foregroundStyle(Theme.soft).fixedSize()
             }
-            importControls
-            mappingTable
-            conversionStatus(conversion)
-            HStack {
+            .padding(.top, Theme.Layout.titleGap)
+            importControls.padding(.top, Theme.Space.x12)
+            mappingTable.padding(.top, Theme.Space.x8)
+            conversionStatus(conversion).padding(.top, Theme.Space.x12)
+            SheetFooter(action: sectionQuantity == 1 ? "Stage pattern" : "Stage \(sectionQuantity) patterns", isEnabled: canStage(conversion),
+                        perform: stage, cancel: { dismiss() }) {
                 if let tempo = sequence.initialTempo {
-                    Toggle("Use \(max(40, min(240, tempo))) BPM for preview", isOn: $useMIDITempo)
-                        .toggleStyle(.checkbox)
+                    PillToggle(title: "Use \(max(40, min(240, tempo))) BPM for preview", isOn: $useMIDITempo)
                 }
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(sectionQuantity == 1 ? "Stage Pattern" : "Stage \(sectionQuantity) Patterns") {
-                    do {
-                        let result = try conversion.get()
-                        let tempo = useMIDITempo ? sequence.initialTempo.map { max(40, min(240, $0)) } : nil
-                        try apply(result, targets, tempo)
-                        dismiss()
-                    } catch { self.error = error.localizedDescription }
-                }
-                .disabled(!canStage(conversion))
-                .buttonStyle(.filled).keyboardShortcut(.defaultAction)
             }
+            .padding(.top, Theme.Space.x16)
         }
-        .padding(Theme.Space.x24)
-        .frame(width: 950)
+        .padding(Theme.Space.x32)
+        .frame(width: Theme.Layout.importSheet)
         .themeGround()
+        .focusEffectDisabled()
         .onChange(of: destination) { _, _ in
             sectionQuantity = min(sectionQuantity, maximumSections)
             autoMap()
@@ -89,63 +83,105 @@ struct MIDIPatternImportView: View {
         } message: { Text(error ?? "") }
     }
 
+    /// Converts on the press: SwiftUI can run Return with the action from an earlier render,
+    /// and a conversion passed in would then be out of date.
+    private func stage() {
+        do {
+            let result = try candidate.get()
+            let tempo = useMIDITempo ? sequence.initialTempo.map { max(40, min(240, $0)) } : nil
+            try apply(result, targets, tempo)
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+
     private var importControls: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x12) {
-            HStack(spacing: Theme.Space.x16) {
-                Picker("Mapping", selection: Binding(get: { grid.mapping }, set: { rebuild(mapping: $0, timing: grid.timing) })) {
-                    ForEach(MIDIPatternImport.Mapping.allCases) { Text($0.rawValue).tag($0) }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Theme.Space.x32) {
+                control("Mapping") {
+                    PillChoice(label: "Mapping", options: MIDIPatternImport.Mapping.allCases.map { ($0, $0.rawValue) },
+                               selection: Binding(get: { grid.mapping }, set: { rebuild(mapping: $0, timing: grid.timing) }))
                 }
-                .pickerStyle(.segmented)
-                Picker("Timing", selection: Binding(get: { grid.timing }, set: { rebuild(mapping: grid.mapping, timing: $0) })) {
-                    ForEach(MIDIPatternImport.Timing.allCases) { Text($0.rawValue).tag($0) }
+                control("Timing") {
+                    PillChoice(label: "Timing", options: MIDIPatternImport.Timing.allCases.map { ($0, $0.rawValue) },
+                               selection: Binding(get: { grid.timing }, set: { rebuild(mapping: grid.mapping, timing: $0) }))
                 }
-                .pickerStyle(.segmented)
             }
-            HStack(spacing: Theme.Space.x16) {
-                HStack(spacing: Theme.Space.x4) {
-                    Text("First section").themeText(Theme.Text.bodyStrong)
-                    TextField("Section", value: Binding(get: { firstSection + 1 }, set: { firstSection = max(0, min(grid.sectionCount - 1, $0 - 1)) }), format: .number.grouping(.never))
-                        .frame(width: 50).monospacedDigit()
-                    Stepper(value: $firstSection, in: 0...max(0, grid.sectionCount - 1)) { EmptyView() }
-                        .labelsHidden().accessibilityLabel("First MIDI section")
-                    Text("of \(grid.sectionCount)").themeText(Theme.Text.small).foregroundStyle(Theme.muted)
-                }
-                Picker("Destination", selection: $destination) {
-                    ForEach(library.patterns) { pattern in
-                        Text(String(format: "%02d · %@", pattern.id + 1, pattern.displayName)).tag(pattern.id)
+            .frame(height: Theme.Layout.editLane)
+            .overlay(alignment: .top) { LaneRule() }
+            HStack(spacing: Theme.Space.x32) {
+                control("First section") {
+                    LaneStepper(label: "First MIDI section", value: firstSectionNumber, range: 1...max(1, grid.sectionCount)) {
+                        NumberField(label: "First MIDI section", value: firstSectionNumber, range: 1...max(1, grid.sectionCount))
                     }
-                }.frame(maxWidth: 340)
-                Stepper(value: $sectionQuantity, in: 1...maximumSections) {
-                    Text("\(sectionQuantity) pattern\(sectionQuantity == 1 ? "" : "s")")
-                        .themeText(Theme.Text.readout)
+                    Text("of \(grid.sectionCount)").themeText(Theme.Text.small).foregroundStyle(Theme.soft)
+                        .padding(.leading, Theme.Space.x4)
                 }
-                .fixedSize().accessibilityLabel("Number of patterns to import")
-                Spacer()
-                Button("Auto Map", action: autoMap)
+                control("Patterns") {
+                    LaneStepper(label: "Number of patterns to import", value: $sectionQuantity, range: 1...maximumSections) {
+                        Text("\(sectionQuantity)").frame(width: Theme.Layout.target)
+                    }
+                }
             }
+            .frame(height: Theme.Layout.editLane)
+            .overlay(alignment: .top) { LaneRule() }
+            control("Destination") {
+                LaneMenu(label: "Destination", value: describe(template), selection: $destination) {
+                    ForEach(library.patterns) { pattern in Text(describe(pattern)).tag(pattern.id) }
+                }
+            }
+            .frame(height: Theme.Layout.editLane)
+            .overlay(alignment: .top) { LaneRule() }
+            .overlay(alignment: .bottom) { LaneRule() }
             if let tempo = sequence.initialTempo, sequence.hasTempoChanges || tempo < 40 || tempo > 240 {
                 Text(sequence.hasTempoChanges ? "The file contains tempo changes. The first tempo is used for local preview." : "The MIDI tempo is outside the preview's 40–240 BPM range.")
                     .themeText(Theme.Text.small).foregroundStyle(Theme.ink)
+                    .padding(.top, Theme.Space.x8)
             }
         }
-        .padding(Theme.Space.x12)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+    }
+
+    private var firstSectionNumber: Binding<Int> {
+        Binding(get: { firstSection + 1 }, set: { firstSection = max(0, min(grid.sectionCount - 1, $0 - 1)) })
+    }
+
+    private func describe(_ pattern: VolcaPattern) -> String {
+        String(format: "%02d · %@", pattern.id + 1, pattern.displayName)
+    }
+
+    private func control(_ label: String, @ViewBuilder content: () -> some View) -> some View {
+        HStack(spacing: 0) {
+            Text(label).themeText(Theme.Text.body).accessibilityHidden(true)
+                .frame(width: Theme.Layout.editLabel, alignment: .leading)
+            content()
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var mappingTable: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            HStack(spacing: Theme.Space.x8) {
-                Text("Part").frame(width: 40, alignment: .leading)
-                Text("MIDI lane").frame(width: 300, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Theme.Space.x16) {
+                Text("Part").frame(width: Theme.Layout.slotNumber, alignment: .leading)
+                HStack {
+                    Text("MIDI lane")
+                    Spacer()
+                    Button("Auto map", action: autoMap).buttonStyle(TextButtonStyle(role: Theme.Text.small))
+                        .help("Choose lanes and samples for every part again")
+                }
+                .frame(width: Theme.Layout.midiLane)
                 Text("Sample slot").frame(maxWidth: .infinity, alignment: .leading)
-                if grid.mapping == .samplerTracks { Text("Root").frame(width: 50) }
-                Text("Section \(firstSection + 1) · steps 1–16").frame(width: 192, alignment: .leading)
+                if grid.mapping == .samplerTracks { Text("Root").frame(width: Theme.Layout.numberField) }
+                Text("Section \(firstSection + 1) · steps 1–16").frame(width: Theme.Layout.previewStep * 16, alignment: .leading)
             }
-            .themeText(Theme.Text.small).foregroundStyle(Theme.muted)
+            .themeText(Theme.Text.small).foregroundStyle(Theme.soft)
+            .frame(height: Theme.Layout.headerRow)
             ForEach(0..<10, id: \.self) { part in
-                HStack(spacing: Theme.Space.x8) {
-                    Text(String(format: "%02d", part + 1)).themeText(Theme.Text.readout).frame(width: 40, alignment: .leading)
-                    Picker("MIDI lane for part \(part + 1)", selection: Binding(get: { assignments[part].lane }, set: { lane in
+                HStack(spacing: Theme.Space.x16) {
+                    Text(String(format: "%02d", part + 1)).themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
+                        .accessibilityHidden(true)
+                        .frame(width: Theme.Layout.slotNumber, alignment: .leading)
+                    LaneMenu(label: "MIDI lane for part \(part + 1)", value: laneName(assignments[part].lane),
+                             selection: Binding(get: { assignments[part].lane }, set: { lane in
                         manuallyMapped = true
                         if let lane {
                             for other in assignments.indices where other != part && assignments[other].lane == lane {
@@ -156,44 +192,55 @@ struct MIDIPatternImportView: View {
                     })) {
                         Text("Unassigned").tag(nil as MIDIPatternImport.LaneID?)
                         ForEach(grid.lanes) { lane in Text(lane.label).tag(Optional(lane.id)) }
-                    }.labelsHidden().frame(width: 300)
-                    Picker("Sample for part \(part + 1)", selection: Binding(get: { assignments[part].sampleSlot }, set: {
+                    }
+                    .frame(width: Theme.Layout.midiLane)
+                    LaneMenu(label: "Sample for part \(part + 1)", value: sampleName(assignments[part].sampleSlot),
+                             selection: Binding(get: { assignments[part].sampleSlot }, set: {
                         manuallyMapped = true
                         assignments[part].sampleSlot = $0
                     })) {
                         Text("Choose sample…").tag(nil as Int?)
-                        ForEach(samples) { sample in
-                            Text(String(format: "%03d · %@", sample.id, sample.name)).tag(Optional(sample.id))
-                        }
-                    }.labelsHidden().disabled(assignments[part].lane == nil).frame(maxWidth: .infinity)
+                        ForEach(samples) { sample in Text(sampleName(sample.id)).tag(Optional(sample.id)) }
+                    }
+                    .disabled(assignments[part].lane == nil)
+                    .frame(maxWidth: .infinity)
                     if grid.mapping == .samplerTracks {
-                        TextField("Root note", value: Binding(get: { assignments[part].rootNote },
-                                                               set: {
-                                                                   manuallyMapped = true
-                                                                   assignments[part].rootNote = max(0, min(127, $0))
-                                                               }),
-                                  format: .number.grouping(.never))
-                            .frame(width: 50).monospacedDigit().disabled(assignments[part].lane == nil)
+                        NumberField(label: "Root note for part \(part + 1)", value: Binding(get: { assignments[part].rootNote }, set: {
+                            manuallyMapped = true
+                            assignments[part].rootNote = $0
+                        }), range: 0...127)
+                        .disabled(assignments[part].lane == nil)
                     }
                     stepPreview(part: part)
                 }
+                .frame(height: Theme.Layout.importLane)
+                .overlay(alignment: .top) { LaneRule() }
             }
         }
-        .padding(Theme.Space.x12)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+        .overlay(alignment: .bottom) { LaneRule() }
+    }
+
+    private func laneName(_ id: MIDIPatternImport.LaneID?) -> String {
+        id.flatMap { id in grid.lanes.first { $0.id == id }?.label } ?? "Unassigned"
+    }
+
+    private func sampleName(_ slot: Int?) -> String {
+        slot.map { String(format: "%03d · %@", $0, library.samples[$0].name) } ?? "Choose sample…"
     }
 
     private func stepPreview(part: Int) -> some View {
         let mask = assignments[part].lane.map { grid.stepMask(in: firstSection, lane: $0) } ?? 0
-        return HStack(spacing: Theme.Stroke.strong) {
+        return HStack(spacing: 0) {
             ForEach(0..<16, id: \.self) { step in
-                RoundedRectangle(cornerRadius: Theme.Radius.pad)
-                    .fill(mask & (1 << step) != 0 ? Theme.accent :
-                                step < grid.steps(in: firstSection) ? Theme.dot : Theme.line)
-                    .frame(width: 10, height: 15)
+                let isHit = mask & (1 << step) != 0
+                let size = isHit ? Theme.Layout.previewHit : Theme.Layout.offDot
+                Circle()
+                    .fill(isHit ? Theme.accent : step < grid.steps(in: firstSection) ? Theme.dot : Theme.line)
+                    .frame(width: size, height: size)
+                    .frame(width: Theme.Layout.previewStep)
             }
         }
-        .frame(width: 192, alignment: .leading)
+        .accessibilityElement()
         .accessibilityLabel("Part \(part + 1), \(mask.nonzeroBitCount) hits in section \(firstSection + 1)")
     }
 

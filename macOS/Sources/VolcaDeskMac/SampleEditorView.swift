@@ -46,8 +46,8 @@ struct SampleEditorView: View {
                 .padding(.top, Theme.Space.x28)
             lanes.padding(.top, Theme.Space.x20)
             HStack(spacing: Theme.Space.x8) {
-                toggle("Reverse", isOn: $edit.reverse)
-                toggle("Normalize peak", isOn: $edit.normalize)
+                PillToggle(title: "Reverse", isOn: $edit.reverse)
+                PillToggle(title: "Normalize peak", isOn: $edit.normalize)
                 Spacer()
                 Text("\(formatBytes(max(0, edit.end - edit.start) * 2)) · \(String(format: "%.3f s", duration))")
                     .themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
@@ -77,31 +77,8 @@ struct SampleEditorView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Theme.Layout.titleGap) {
-            Text(String(format: "Slot %03d · name", sample.id)).themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
-            HStack(alignment: .bottom, spacing: Theme.Space.x16) {
-                TextField("Name", text: $edit.name, prompt: Text("Name").foregroundStyle(Theme.soft))
-                    .textFieldStyle(.plain)
-                    .themeText(Theme.Text.titleSmall)
-                    .focused($nameFocused)
-                    .onSubmit(applyEdit)
-                    .accessibilityLabel("Sample name")
-                    .padding(.bottom, Theme.Space.x8)
-                    .overlay(alignment: .bottom) {
-                        Rectangle().fill(nameFocused ? Theme.ink : Theme.faint)
-                            .frame(height: nameFocused ? Theme.Stroke.strong : Theme.Stroke.rule)
-                    }
-                HStack(spacing: 0) {
-                    let isOver = edit.name.utf8.count > 24
-                    Text("\(edit.name.utf8.count)/24").themeText(isOver ? Theme.Text.readoutStrong : Theme.Text.readout)
-                        .foregroundStyle(isOver ? Theme.ink : Theme.soft)
-                        .accessibilityLabel("\(edit.name.utf8.count) of 24 characters")
-                    Text(" · 31,250 Hz · 16-bit mono").themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
-                }
-                .fixedSize()
-                .padding(.bottom, Theme.Space.x8)
-            }
-        }
+        SheetTitleField(caption: String(format: "Slot %03d · name", sample.id), label: "Sample name", name: $edit.name, limit: 24,
+                        details: " · 31,250 Hz · 16-bit mono", isFocused: $nameFocused, submit: applyEdit)
     }
 
     private var lanes: some View {
@@ -147,15 +124,9 @@ struct SampleEditorView: View {
         String(format: "%.3f seconds", Double(frame) / VolcaSample.sampleRate)
     }
 
-    private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
-        Button(title) { isOn.wrappedValue.toggle() }
-            .buttonStyle(PillButtonStyle(kind: isOn.wrappedValue ? .filled : .off))
-            .accessibilityValue(isOn.wrappedValue ? "On" : "Off")
-            .accessibilityAddTraits(.isToggle)
-    }
-
     private var footer: some View {
-        HStack(spacing: Theme.Space.x16) {
+        // While a number is being typed, Return and Escape belong to it.
+        SheetFooter(action: "Apply edit", ownsKeys: !isEditingReadout, perform: applyEdit, cancel: { dismiss() }) {
             Button {
                 do { player.toggleSample(try edit.apply(to: sample)) }
                 catch { self.error = error.localizedDescription }
@@ -175,14 +146,6 @@ struct SampleEditorView: View {
             .help("Hear the edit without applying it")
             Button("Reset") { var reset = SampleEdit(sample); if reset.speed == 0 { reset.speed = 16384 }; edit = reset }
                 .buttonStyle(TextButtonStyle())
-            Spacer()
-            // While a number is being typed, Return and Escape belong to it.
-            Button("Cancel", role: .cancel) { dismiss() }
-                .buttonStyle(TextButtonStyle())
-                .keyboardShortcut(isEditingReadout ? nil : .cancelAction)
-            Button("Apply edit", action: applyEdit)
-            .buttonStyle(PillButtonStyle(kind: .filled, height: Theme.Layout.primaryPill, padding: Theme.Space.x16, role: Theme.Text.bodyStrong))
-            .keyboardShortcut(isEditingReadout ? nil : .defaultAction)
         }
     }
 }

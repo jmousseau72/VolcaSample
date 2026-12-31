@@ -102,6 +102,14 @@ enum Theme {
         static let editReadout: CGFloat = 150
         static let trimDot: CGFloat = 11
         static let auditionButton: CGFloat = 36
+        static let numberField: CGFloat = 40
+        static let renameSheet: CGFloat = 560
+        static let newPatternSheet: CGFloat = 720
+        static let importSheet: CGFloat = 880
+        static let importLane: CGFloat = 28
+        static let midiLane: CGFloat = 270
+        static let previewStep: CGFloat = 13
+        static let previewHit: CGFloat = 8
     }
 
     enum Radius {
