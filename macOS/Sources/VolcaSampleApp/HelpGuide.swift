@@ -171,7 +171,7 @@ struct HelpTopic: Identifiable {
                 Entry("Thin rings", "Other sections with the same pattern. They are hidden while the song plays."),
             ]),
             Group("Build a song", [
-                Entry("Add a pattern", "Click a pad at the bottom left. Point at a pad to see the pattern's name above the pads. Patterns opens on the pattern of the colored section, so you can rename or edit it there. The pattern goes in after the colored section. A song holds up to 256 sections."),
+                Entry("Add a pattern", "Click a pad at the bottom left. A circle marks the patterns that have hits; the others are silent. Point at a pad to see the pattern's name above the pads. Patterns opens on the pattern of the colored section, so you can rename or edit it there. The pattern goes in after the colored section. A song holds up to 256 sections."),
                 Entry("Type numbers", "Press 2 to 9 to add that pattern. For the others type two digits, such as 01 or 12. 1 and Return also adds pattern 1. A song can be typed in like a phone number."),
                 Entry("Repeats", "Use − and + on the left, or the same keys, to play a section up to 64 times in a row."),
                 Entry("Reorder", "Drag a section onto another to put it there. ⌥← and ⌥→ move the selected one."),
@@ -290,7 +290,7 @@ struct HelpTopic: Identifiable {
         HelpTopic("Appearance", "In the Appearance menu and in Settings.", [
             Group("Options", [
                 Entry("Appearance", "System follows your Mac. Light, Dark and Onyx stay as chosen. Onyx is nearly black."),
-                Entry("Dot color", "The color of hits, of the selected sample's line, of the large waveforms and the one that is playing in the list, of the current section in Song and of the trim handles."),
+                Entry("Dot color", "The color of hits, of the selected pattern pad and the circles on the pads in Song, of the selected sample's line, of the large waveforms and the one that is playing in the list, of the current section in Song and of the trim handles."),
             ]),
         ]),
         HelpTopic("Troubleshooting", "Device shows the MIDI ports and a log of what happened, newest first. Click Activity to hide or show the log.", [

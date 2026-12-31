@@ -84,7 +84,7 @@ The effects tests verify pitch-rate changes in both directions, four-point motio
 
 ## Arrange songs
 
-- **Song** shows each section as a dot with its pattern number, 16 to a row. The 16 rows hold the longest possible song. Choose a pattern pad or type its number to add it after the selected section. A section is one pattern and how often it repeats, from 1 to 64 times. A song holds up to 256 sections. Drag a section to move it. Its context menu can change its pattern, duplicate or remove it.
+- **Song** shows each section as a dot with its pattern number, 16 to a row. The 16 rows hold the longest possible song. Choose a pattern pad or type its number to add it after the selected section. A circle on a pad marks a pattern that has hits. A section is one pattern and how often it repeats, from 1 to 64 times. A song holds up to 256 sections. Drag a section to move it. Its context menu can change its pattern, duplicate or remove it.
 - **Play** starts at the selected section. Selecting another one while the song plays or is paused moves the playhead there.
 - The song has its own tempo, from 40 to 240 BPM. A skipped step takes no time, just as in Patterns, and a fully skipped pattern plays as 16 silent steps. Sounds ring on into the next section unless the part changes its sample there or is muted.
 - A song stores pattern slots, not copies. Editing a pattern changes every section that uses it.
@@ -166,7 +166,7 @@ The fingerprint hashes occupied sample slots in ascending order using their two-
 
 ## Design system
 
-`Sources/VolcaSampleApp/Theme.swift` holds every colour, type role, spacing step and line width. The finished [redesign spec](../docs/archive/ui-redesign/README.md) is archived. Views use these tokens and never raw values. The colours follow the Light and Dark appearances, and macOS Increase Contrast strengthens the quieter ones. The Appearance menu and Settings offer System, Light, Dark and Onyx (near-black), plus the dot color used for hits, the selected duration line and the trim handles.
+`Sources/VolcaSampleApp/Theme.swift` holds every colour, type role, spacing step and line width. The finished [redesign spec](../docs/archive/ui-redesign/README.md) is archived. Views use these tokens and never raw values. The colours follow the Light and Dark appearances, and macOS Increase Contrast strengthens the quieter ones. The Appearance menu and Settings offer System, Light, Dark and Onyx (near-black), plus the dot color used for hits, the selected pattern pad, the selected duration line and the trim handles.
 
 Archivo, Inter and JetBrains Mono are bundled from `Sources/VolcaSampleApp/Resources/Fonts` with their SIL Open Font License files. If a font cannot be loaded, the matching system face is used.
 

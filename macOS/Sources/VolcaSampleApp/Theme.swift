@@ -125,6 +125,8 @@ enum Theme {
         static let beatDot: CGFloat = 6
         static let offDot: CGFloat = 4
         static let pad: CGFloat = 49
+        /// Around the number of a pattern that has hits, on the pads in Song.
+        static let padRing: CGFloat = 33
         static let sliderThumb: CGFloat = 12
         static let smallSliderThumb: CGFloat = 8
         static let partPopover: CGFloat = 380

@@ -109,7 +109,7 @@ struct SongView: View {
             .lineLimit(1)
             .padding(.bottom, Theme.Space.x8)
         PatternPad(patterns: library.patterns, selection: document.selectedIndex.map { song.sections[$0].patternID }, tooltip: { "Add \($0.displayName) after the selected section" },
-                   hint: "Adds the pattern to the song", hovered: $hoveredPad, select: document.add, menu: { pattern in
+                   hint: "Adds the pattern to the song", marksUsed: true, hovered: $hoveredPad, select: document.add, menu: { pattern in
                        Button("Add to Song") { document.add(pattern.id) }.disabled(!document.canAdd)
                        Button("Show in Patterns") { show(pattern) }
                    })
