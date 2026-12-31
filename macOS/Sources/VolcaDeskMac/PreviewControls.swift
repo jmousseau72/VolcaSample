@@ -76,38 +76,3 @@ struct TempoReadout: View {
         return .handled
     }
 }
-
-/// The same local transport controls for samples and patterns.
-struct PreviewControls: View {
-    @ObservedObject var player: AudioPreviewPlayer
-    let target: PreviewTarget?
-    let title: String
-    let enabled: Bool
-    let action: () -> Void
-
-    private var isCurrent: Bool { target != nil && player.playhead.target == target }
-    private var isPlaying: Bool { isCurrent && player.playhead.state == .playing }
-    private var isPaused: Bool { isCurrent && player.playhead.state == .paused }
-
-    var body: some View {
-        HStack(spacing: Theme.Space.x8) {
-            Button(action: action) {
-                Label(isPlaying ? "Pause" : isPaused ? "Resume" : title,
-                      systemImage: isPlaying ? "pause.fill" : "play.fill")
-                    .themeText(Theme.Text.bodyStrong)
-                    .lineLimit(1)
-            }
-            .buttonStyle(.filled)
-            .disabled(!enabled)
-            .keyboardShortcut(.space, modifiers: [])
-            Button(action: player.stop) {
-                Image(systemName: "stop.fill").frame(width: Theme.Size.iconSmall)
-            }
-            .buttonStyle(.bordered)
-            .disabled(!isCurrent || player.playhead.state == .stopped)
-            .help("Stop playback")
-            .accessibilityLabel("Stop playback")
-        }
-        .controlSize(.regular)
-    }
-}

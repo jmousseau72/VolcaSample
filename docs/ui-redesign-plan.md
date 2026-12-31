@@ -24,7 +24,8 @@ The tests cover `VolcaCore` only. Nothing tests the views, so each step also nee
 | Prompt 3: Patterns | Done |
 | Prompt 4: Samples | Done |
 | Prompt 5: Device | Done |
-| Prompts 6 to 8: edit sheet, icons, review | Not started |
+| Prompt 6: edit sample sheet | Done |
+| Prompts 7 and 8: icons, review | Not started |
 
 Sections 1 and 2 describe the app before Prompt 1.
 
@@ -45,9 +46,17 @@ Sections 1 and 2 describe the app before Prompt 1.
 - **Traffic lights** stay in the system position, so the top row sits slightly higher than on the boards.
 - **Placed as accepted:** exports, New Pattern and Import MIDI in the File menu and context menus; undo and redo in Edit; audition and empty slots in View; Stop and preview levels (volume and reverb) in Playback; mute in the part popover and the part's context menu.
 - **Keyboard on Patterns.** Arrow keys move over steps, part names and step numbers. Space toggles there and plays everywhere else.
-- **Old styling left:** the edit, New Pattern, Import MIDI and Rename sheets. Frame sizes in those files are still hard-coded.
+- **Old styling left:** the New Pattern, Import MIDI and Rename sheets. Frame sizes in those files are still hard-coded.
 - **Checked off-screen only,** with made-up state: disconnected, staged, sending and error displays. Nothing was sent to a Volca.
 - **Not checked:** dropping audio files, Increase Contrast, VoiceOver.
+
+### Notes from Prompt 6
+
+- **Sheet shape.** macOS draws the outer corners and edge, as section 5 expected.
+- **Stop.** The sheet's own Stop button is gone. Audition pauses, any change stops playback, and Stop Preview is still in the Playback menu.
+- **Typing a trim number.** Return and Escape finish the number first. After that they apply or close the sheet.
+- **Added from section 8:** the playhead shows on the sheet's waveform while auditioning.
+- **Reset gap.** `Reset` is 16 pt from `Audition`, as the spec says. The board draws 32.
 
 ## 1. Current UI
 

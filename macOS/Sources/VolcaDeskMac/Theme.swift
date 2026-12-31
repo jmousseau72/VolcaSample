@@ -96,6 +96,12 @@ enum Theme {
         static let selectedDurationDot: CGFloat = 12
         static let durationDot: CGFloat = 6
         static let waveform: CGFloat = 120
+        static let editSheet = CGSize(width: 720, height: 600)
+        static let editLane: CGFloat = 44
+        static let editLabel: CGFloat = 120
+        static let editReadout: CGFloat = 150
+        static let trimDot: CGFloat = 11
+        static let auditionButton: CGFloat = 36
     }
 
     enum Radius {
@@ -112,8 +118,6 @@ enum Theme {
 
     enum Opacity {
         static let pressed = 0.8
-        /// Covers the waveform outside the trim range.
-        static let trimmed = 0.7
     }
 
     enum Stroke {
@@ -149,6 +153,8 @@ enum Theme {
         /// The one primary action set in small text.
         static let smallStrong = TypeRole(.inter, size: 12, line: 16, weight: 600)
         static let readout = TypeRole(.jetBrainsMono, size: 12, line: 16, weight: 500)
+        /// A readout that is over its limit.
+        static let readoutStrong = TypeRole(.jetBrainsMono, size: 12, line: 16, weight: 600)
         /// The 1–16 step header.
         static let step = TypeRole(.jetBrainsMono, size: 11, line: 14, weight: 500)
     }

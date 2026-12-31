@@ -95,7 +95,7 @@ struct SampleLibraryView: View {
         .padding(.top, Theme.Space.x16)
         Spacer(minLength: Theme.Space.x24)
         if let selected, selected.hasAudio {
-            SampleWaveform(sample: selected, playhead: currentPreview?.fraction, showsTimes: false).id(selected.id)
+            SampleWaveform(sample: selected, playhead: currentPreview?.fraction).id(selected.id)
         } else if let selected, !selected.isEmpty {
             Text(selected.audioError ?? "Audio is waiting to be downloaded")
                 .themeText(Theme.Text.small).foregroundStyle(Theme.muted)
@@ -373,78 +373,61 @@ private struct SampleLane: View {
     }
 }
 
+/// The signal as one filled shape around a centre line. Outside the trim it is faint.
 struct SampleWaveform: View {
     let sample: VolcaSample
     let playhead: Double?
-    var trimRange: ClosedRange<Double>? = nil
-    var showsTimes = true
+    var trimRange: ClosedRange<Double> = 0...1
     @State private var envelope: [VolcaSample.WaveformRange] = []
-    private var displayedDuration: Double {
-        trimRange == nil ? sample.duration : Double(sample.header.frameCount) / VolcaSample.sampleRate
-    }
 
     var body: some View {
-        VStack(spacing: Theme.Space.x4) {
-            let values = envelope
-            Canvas { context, size in
-                let center = size.height / 2
-                let scale = center
-                var baseline = Path()
-                baseline.move(to: CGPoint(x: 0, y: center))
-                baseline.addLine(to: CGPoint(x: size.width, y: center))
-                context.stroke(baseline, with: .color(Theme.ink), lineWidth: Theme.Stroke.rule)
-                guard !values.isEmpty else { return }
-
-                let spacing = size.width / CGFloat(values.count)
-                func point(_ index: Int, amplitude: Double) -> CGPoint {
-                    CGPoint(x: (CGFloat(index) + 0.5) * spacing, y: center - CGFloat(amplitude) * scale)
-                }
-                var path = Path()
-                path.move(to: CGPoint(x: 0, y: center - CGFloat(max(0, values[0].maximum)) * scale))
-                for index in values.indices {
-                    path.addLine(to: point(index, amplitude: max(0, values[index].maximum)))
-                }
-                path.addLine(to: CGPoint(x: size.width, y: center - CGFloat(max(0, values[values.count - 1].maximum)) * scale))
-                path.addLine(to: CGPoint(x: size.width, y: center - CGFloat(min(0, values[values.count - 1].minimum)) * scale))
-                for index in values.indices.reversed() {
-                    path.addLine(to: point(index, amplitude: min(0, values[index].minimum)))
-                }
-                path.addLine(to: CGPoint(x: 0, y: center - CGFloat(min(0, values[0].minimum)) * scale))
-                path.closeSubpath()
-                let color = Theme.ink
-                context.fill(path, with: .color(color))
-            }
-            .frame(height: Theme.Layout.waveform)
-            .overlay {
-                if let trimRange {
-                    GeometryReader { geometry in
-                        let width = geometry.size.width
-                        ZStack(alignment: .leading) {
-                            Rectangle().fill(Theme.bg.opacity(Theme.Opacity.trimmed)).frame(width: width * trimRange.lowerBound)
-                            Rectangle().fill(Theme.bg.opacity(Theme.Opacity.trimmed)).frame(width: width * (1 - trimRange.upperBound)).offset(x: width * trimRange.upperBound)
-                            Rectangle().fill(Theme.accent).frame(width: Theme.Stroke.rule).offset(x: min(width - Theme.Stroke.rule, width * trimRange.lowerBound))
-                            Rectangle().fill(Theme.accent).frame(width: Theme.Stroke.rule).offset(x: min(width - Theme.Stroke.rule, width * trimRange.upperBound))
-                        }
-                    }.allowsHitTesting(false).accessibilityHidden(true)
-                }
-                if let playhead {
-                    GeometryReader { geometry in
-                        Rectangle().fill(Theme.ink)
-                            .frame(width: Theme.Stroke.rule, height: geometry.size.height)
-                            .offset(x: max(0, min(geometry.size.width - Theme.Stroke.rule, geometry.size.width * playhead)))
-                    }.allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
-            .onAppear { envelope = sample.waveformEnvelope(count: 900) }
-            .onChange(of: sample) { _, updated in envelope = updated.waveformEnvelope(count: 900) }
-            .accessibilityLabel("Waveform of \(sample.name), \(String(format: "%.3f", displayedDuration)) seconds")
-            if showsTimes {
-                HStack {
-                    Text("0.000 s")
-                    Spacer()
-                    Text(String(format: "%.3f s", displayedDuration))
-                }.themeText(Theme.Text.readout).foregroundStyle(Theme.muted)
+        let values = envelope
+        Canvas { context, size in
+            let shape = Self.shape(values, in: size)
+            if trimRange != 0...1 { Self.draw(shape, in: context, size: size, color: Theme.faint) }
+            var kept = context
+            kept.clip(to: Path(CGRect(x: size.width * trimRange.lowerBound, y: 0,
+                                      width: size.width * (trimRange.upperBound - trimRange.lowerBound), height: size.height)))
+            if trimRange != 0...1 { kept.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Theme.bg)) }
+            Self.draw(shape, in: kept, size: size, color: Theme.ink)
+        }
+        .frame(height: Theme.Layout.waveform)
+        .overlay {
+            if let playhead {
+                GeometryReader { geometry in
+                    Rectangle().fill(Theme.ink)
+                        .frame(width: Theme.Stroke.rule, height: geometry.size.height)
+                        .offset(x: max(0, min(geometry.size.width - Theme.Stroke.rule, geometry.size.width * playhead)))
+                }.allowsHitTesting(false).accessibilityHidden(true)
             }
         }
+        .onAppear { envelope = sample.waveformEnvelope(count: 900) }
+        .onChange(of: sample) { _, updated in envelope = updated.waveformEnvelope(count: 900) }
+        .accessibilityElement()
+        .accessibilityLabel("Waveform of \(sample.name), \(String(format: "%.3f", sample.duration)) seconds")
+    }
+
+    private static func draw(_ shape: Path, in context: GraphicsContext, size: CGSize, color: Color) {
+        var baseline = Path()
+        baseline.move(to: CGPoint(x: 0, y: size.height / 2))
+        baseline.addLine(to: CGPoint(x: size.width, y: size.height / 2))
+        context.stroke(baseline, with: .color(color), lineWidth: Theme.Stroke.rule)
+        context.fill(shape, with: .color(color))
+    }
+
+    private static func shape(_ values: [VolcaSample.WaveformRange], in size: CGSize) -> Path {
+        var path = Path()
+        guard let first = values.first, let last = values.last else { return path }
+        let center = size.height / 2
+        let spacing = size.width / CGFloat(values.count)
+        func point(_ x: CGFloat, _ amplitude: Double) -> CGPoint { CGPoint(x: x, y: center - CGFloat(amplitude) * center) }
+        path.move(to: point(0, max(0, first.maximum)))
+        for index in values.indices { path.addLine(to: point((CGFloat(index) + 0.5) * spacing, max(0, values[index].maximum))) }
+        path.addLine(to: point(size.width, max(0, last.maximum)))
+        path.addLine(to: point(size.width, min(0, last.minimum)))
+        for index in values.indices.reversed() { path.addLine(to: point((CGFloat(index) + 0.5) * spacing, min(0, values[index].minimum))) }
+        path.addLine(to: point(0, min(0, first.minimum)))
+        path.closeSubpath()
+        return path
     }
 }
