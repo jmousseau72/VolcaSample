@@ -8,37 +8,48 @@ enum Theme {
     // MARK: Colour
 
     /// Window ground, and text on filled buttons.
-    static let bg = color("bg", dark: 0x1f1e1c, light: 0xf2f2f2)
+    static let bg = Token(dark: 0x1f1e1c, light: 0xf2f2f2, onyx: 0x0a0a0a)
     /// Primary text, filled buttons, waveform and slider thumbs.
-    static let ink = color("ink", dark: 0xf2f2f2, light: 0x1f1e1c)
+    static let ink = Token(dark: 0xf2f2f2, light: 0x1f1e1c, onyx: 0xf2f2f2)
     /// Secondary text, unselected names and quiet buttons.
-    static let muted = color("muted", dark: 0xbab6b5, light: 0x5e5a59, contrastDark: 0xd7d3d2, contrastLight: 0x343230)
+    static let muted = Token(dark: 0xbab6b5, light: 0x5e5a59, onyx: 0xb4b1b0, contrastDark: 0xd7d3d2, contrastLight: 0x343230, contrastOnyx: 0xd7d3d2)
     /// Small labels, mono captions and slot numbers.
-    static let soft = color("soft", dark: 0x9a9694, light: 0x5e5a59, contrastDark: 0xbab6b5, contrastLight: 0x343230)
+    static let soft = Token(dark: 0x9a9694, light: 0x5e5a59, onyx: 0x949190, contrastDark: 0xbab6b5, contrastLight: 0x343230, contrastOnyx: 0xbab6b5)
     /// Disabled text, control outlines, beat dots and unselected duration lines.
-    static let faint = color("faint", dark: 0x7d7978, light: 0x8e8a89, contrastDark: 0xa8a4a2, contrastLight: 0x5e5a59)
+    static let faint = Token(dark: 0x7d7978, light: 0x8e8a89, onyx: 0x767271, contrastDark: 0xa8a4a2, contrastLight: 0x5e5a59, contrastOnyx: 0xa8a4a2)
     /// Lane rules and the inactive slider track.
-    static let line = color("line", dark: 0x343230, light: 0xd7d3d2, contrastDark: 0x7d7978, contrastLight: 0x8e8a89)
+    static let line = Token(dark: 0x343230, light: 0xd7d3d2, onyx: 0x272625, contrastDark: 0x7d7978, contrastLight: 0x8e8a89, contrastOnyx: 0x7d7978)
     /// Unselected pattern pads.
-    static let fill = color("fill", dark: 0x2f2d2b, light: 0xe2dfde)
+    static let fill = Token(dark: 0x2f2d2b, light: 0xe2dfde, onyx: 0x1c1b1a)
     /// Off-step dots.
-    static let dot = color("dot", dark: 0x4a4745, light: 0xc9c5c4, contrastDark: 0x8e8a89, contrastLight: 0x7d7978)
+    static let dot = Token(dark: 0x4a4745, light: 0xc9c5c4, onyx: 0x413f3d, contrastDark: 0x8e8a89, contrastLight: 0x7d7978, contrastOnyx: 0x8e8a89)
     /// The one live thing on a screen. Never buttons, focus or status.
-    static let accent = color("accent", dark: 0xf0a63a, light: 0xb86e00)
+    /// Follows the chosen dot color.
+    static let accent = Token(dark: DotColor.amber.token.dark, light: DotColor.amber.token.light,
+                              onyx: DotColor.amber.token.onyx, followsDotColor: true)
 
-    /// A colour that follows the appearance. Increase Contrast uses the
-    /// contrast values where a token has them.
-    private static func color(_ name: String, dark: Int, light: Int, contrastDark: Int? = nil, contrastLight: Int? = nil) -> Color {
-        Color(nsColor: NSColor(name: "theme.\(name)") { appearance in
-            let match = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
-            let isDark = match == .darkAqua || match == .accessibilityHighContrastDarkAqua
-            let isIncreased = match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
+    /// A colour that follows the appearance. It reads the theme from the
+    /// environment, so a change repaints open windows, sheets and popovers.
+    /// Increase Contrast uses the contrast values where a token has them.
+    struct Token: ShapeStyle {
+        let dark: Int
+        let light: Int
+        let onyx: Int
+        var contrastDark: Int?
+        var contrastLight: Int?
+        var contrastOnyx: Int?
+        var followsDotColor = false
+
+        func resolve(in environment: EnvironmentValues) -> Color.Resolved {
+            if followsDotColor { return environment.dotColor.token.resolve(in: environment) }
+            let (normal, contrast) = environment.isOnyx ? (onyx, contrastOnyx)
+                : environment.colorScheme == .dark ? (dark, contrastDark) : (light, contrastLight)
+            let isIncreased = environment.colorSchemeContrast == .increased
                 || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-            let normal = isDark ? dark : light
-            let hex = isIncreased ? (isDark ? contrastDark : contrastLight) ?? normal : normal
-            return NSColor(srgbRed: CGFloat(hex >> 16 & 0xff) / 255, green: CGFloat(hex >> 8 & 0xff) / 255,
-                           blue: CGFloat(hex & 0xff) / 255, alpha: 1)
-        })
+            let hex = isIncreased ? contrast ?? normal : normal
+            return Color.Resolved(colorSpace: .sRGB, red: Float(hex >> 16 & 0xff) / 255,
+                                  green: Float(hex >> 8 & 0xff) / 255, blue: Float(hex & 0xff) / 255)
+        }
     }
 
     // MARK: Space and shape
@@ -94,7 +105,7 @@ enum Theme {
         static let levelsPopover: CGFloat = 330
         static let levelLabel: CGFloat = 48
         static let levelReadout: CGFloat = 36
-        static let settings: CGFloat = 400
+        static let settings: CGFloat = 440
         static let sampleSearch: CGFloat = 220
         static let sampleLane: CGFloat = 34
         static let sampleName: CGFloat = 200
@@ -215,7 +226,76 @@ enum Theme {
     }
 }
 
+/// The appearances a person can choose.
+enum Appearance: String, CaseIterable, Identifiable {
+    case system = "System"
+    case light = "Light"
+    case dark = "Dark"
+    /// Dark on a near-black ground.
+    case onyx = "Onyx"
+
+    var id: Self { self }
+
+    fileprivate var scheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark, .onyx: .dark
+        }
+    }
+}
+
+/// The colors a person can choose for hits, the selected duration line and the
+/// trim handles. Each keeps at least 3:1 against every ground.
+enum DotColor: String, CaseIterable, Identifiable {
+    case amber = "Amber"
+    case coral = "Coral"
+    case pink = "Pink"
+    case violet = "Violet"
+    case blue = "Blue"
+    case green = "Green"
+
+    var id: Self { self }
+
+    var token: Theme.Token {
+        switch self {
+        case .amber: Theme.Token(dark: 0xf0a63a, light: 0xb86e00, onyx: 0xf0a63a)
+        case .coral: Theme.Token(dark: 0xff7a66, light: 0xc8412c, onyx: 0xff7a66)
+        case .pink: Theme.Token(dark: 0xf580b4, light: 0xc03478, onyx: 0xf580b4)
+        case .violet: Theme.Token(dark: 0xb79cff, light: 0x7650d4, onyx: 0xb79cff)
+        case .blue: Theme.Token(dark: 0x6fb3ff, light: 0x1f6fc4, onyx: 0x6fb3ff)
+        case .green: Theme.Token(dark: 0x5fcf8f, light: 0x1b8351, onyx: 0x5fcf8f)
+        }
+    }
+}
+
+private struct DotColorKey: EnvironmentKey {
+    static let defaultValue = DotColor.amber
+}
+
+private struct OnyxKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var dotColor: DotColor {
+        get { self[DotColorKey.self] }
+        set { self[DotColorKey.self] = newValue }
+    }
+    var isOnyx: Bool {
+        get { self[OnyxKey.self] }
+        set { self[OnyxKey.self] = newValue }
+    }
+}
+
 extension View {
+    /// Applies the chosen appearance and dot color to a window and everything it opens.
+    func themeAppearance(_ appearance: Appearance, dotColor: DotColor) -> some View {
+        preferredColorScheme(appearance.scheme)
+            .environment(\.isOnyx, appearance == .onyx)
+            .environment(\.dotColor, dotColor)
+    }
+
     func themeText(_ role: Theme.TypeRole) -> some View {
         font(role.font).kerning(role.kerning).lineSpacing(role.lineSpacing)
     }

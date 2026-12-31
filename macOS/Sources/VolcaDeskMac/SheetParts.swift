@@ -203,6 +203,44 @@ struct NumberField: View {
     }
 }
 
+/// One dot per color. The chosen one has an ink ring.
+struct DotColorChoice: View {
+    @Binding var selection: DotColor
+
+    var body: some View {
+        HStack(spacing: Theme.Space.x12) {
+            ForEach(DotColor.allCases) { color in
+                let isSelected = color == selection
+                Button { selection = color } label: {
+                    Circle().fill(color.token)
+                        .frame(width: Theme.Layout.hitDot, height: Theme.Layout.hitDot)
+                        .overlay {
+                            if isSelected { Circle().strokeBorder(Theme.ink, lineWidth: Theme.Stroke.strong).padding(-Theme.Space.x4) }
+                        }
+                        .frame(width: Theme.Layout.pill, height: Theme.Layout.pill)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(DotStyle())
+                .help(color.rawValue)
+                .accessibilityLabel(color.rawValue)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        // Lines the first dot up with the controls above it.
+        .padding(.leading, -Theme.Space.x4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Dot color")
+    }
+
+    private struct DotStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .opacity(configuration.isPressed ? Theme.Opacity.pressed : 1)
+                .focusRing(Circle())
+        }
+    }
+}
+
 extension View {
     /// Placeholder text in its own token. macOS dims a text field's own prompt to about half strength.
     func placeholder(_ text: String, isShown: Bool) -> some View {

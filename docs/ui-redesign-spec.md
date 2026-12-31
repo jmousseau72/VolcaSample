@@ -12,25 +12,36 @@ This spec replaces the current look of every screen. It does not change behaviou
 3. **Dots and lanes.** Rows are lanes separated by hairlines. Values are dots on those lanes. Controls that would be a square thumb or cell elsewhere are round here.
 4. **Show exceptions, not defaults.** A value that is the same on every row (Level 100%, Speed 1.00×, "Ready", 16/16) is not shown. Show it only when it differs from the default.
 5. **Say each thing once.** Connection state, slot counts and playback time each appear in exactly one place.
-6. **Light and dark are the same layout** with swapped tokens. Follow the system appearance.
+6. **Light, dark and onyx are the same layout** with swapped tokens. Follow the system appearance unless the user picks one. Onyx is a near-black dark theme and is only ever chosen by hand.
 
 ## 2. Tokens
 
 ### Colour
 
-| Token | Dark | Light | Use |
-|---|---|---|---|
-| `bg` | `#1f1e1c` | `#f2f2f2` | window ground, text on filled buttons |
-| `ink` | `#f2f2f2` | `#1f1e1c` | primary text, filled buttons, waveform, slider thumbs |
-| `muted` | `#bab6b5` | `#5e5a59` | secondary text, unselected names, quiet buttons |
-| `soft` | `#9a9694` | `#5e5a59` | small labels, mono captions, slot numbers |
-| `faint` | `#7d7978` | `#8e8a89` | disabled text, control outlines, beat dots, unselected duration lines |
-| `line` | `#343230` | `#d7d3d2` | 1 px lane rules, inactive slider track |
-| `fill` | `#2f2d2b` | `#e2dfde` | unselected pattern pads |
-| `dot` | `#4a4745` | `#c9c5c4` | off-step dots |
-| `accent` | `#f0a63a` | `#b86e00` | the one live thing (see Principle 2) |
+| Token | Dark | Light | Onyx | Use |
+|---|---|---|---|---|
+| `bg` | `#1f1e1c` | `#f2f2f2` | `#0a0a0a` | window ground, text on filled buttons |
+| `ink` | `#f2f2f2` | `#1f1e1c` | `#f2f2f2` | primary text, filled buttons, waveform, slider thumbs |
+| `muted` | `#bab6b5` | `#5e5a59` | `#b4b1b0` | secondary text, unselected names, quiet buttons |
+| `soft` | `#9a9694` | `#5e5a59` | `#949190` | small labels, mono captions, slot numbers |
+| `faint` | `#7d7978` | `#8e8a89` | `#767271` | disabled text, control outlines, beat dots, unselected duration lines |
+| `line` | `#343230` | `#d7d3d2` | `#272625` | 1 px lane rules, inactive slider track |
+| `fill` | `#2f2d2b` | `#e2dfde` | `#1c1b1a` | unselected pattern pads |
+| `dot` | `#4a4745` | `#c9c5c4` | `#413f3d` | off-step dots |
+| `accent` | `#f0a63a` | `#b86e00` | `#f0a63a` | the one live thing (see Principle 2) |
 
 Define these once (asset catalog colours with Any/Dark appearances, or one theme type) and reference them by name. No hard-coded colour values in views. The light accent is darker on purpose so it keeps 3:1 against the light ground.
+
+The user can change the color of the live thing in Settings or the Appearance menu. `accent` takes the chosen color everywhere it is used. Amber is the default, and each choice keeps at least 3:1 against its ground:
+
+| Dot color | Dark and Onyx | Light |
+|---|---|---|
+| Amber | `#f0a63a` | `#b86e00` |
+| Coral | `#ff7a66` | `#c8412c` |
+| Pink | `#f580b4` | `#c03478` |
+| Violet | `#b79cff` | `#7650d4` |
+| Blue | `#6fb3ff` | `#1f6fc4` |
+| Green | `#5fcf8f` | `#1b8351` |
 
 Window traffic lights are the system's own; do not draw them.
 

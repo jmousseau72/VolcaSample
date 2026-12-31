@@ -16,25 +16,11 @@ private final class VolcaDeskApplicationDelegate: NSObject, NSApplicationDelegat
     }
 }
 
-private enum Appearance: String, CaseIterable, Identifiable {
-    case system = "System"
-    case light = "Light"
-    case dark = "Dark"
-
-    var id: Self { self }
-    var scheme: ColorScheme? {
-        switch self {
-        case .system: nil
-        case .light: .light
-        case .dark: .dark
-        }
-    }
-}
-
 @main
 struct VolcaDeskApp: App {
     @NSApplicationDelegateAdaptor(VolcaDeskApplicationDelegate.self) private var applicationDelegate
     @AppStorage("appearance") private var appearance: Appearance = .system
+    @AppStorage("dotColor") private var dotColor: DotColor = .amber
     @StateObject private var connection = MIDIConnection()
     @StateObject private var player = AudioPreviewPlayer()
     @StateObject private var workspace = WorkspaceState()
@@ -53,7 +39,7 @@ struct VolcaDeskApp: App {
     var body: some Scene {
         Window("VolcaDesk", id: "connection") {
             LibraryWorkspace(connection: connection, player: player, workspace: workspace)
-                .preferredColorScheme(appearance.scheme)
+                .themeAppearance(appearance, dotColor: dotColor)
                 .onAppear { applicationDelegate.connection = connection }
                 .onOpenURL { connection.openLibrary(at: $0) }
         }
@@ -135,21 +121,34 @@ struct VolcaDeskApp: App {
                 Picker("Appearance", selection: $appearance) {
                     ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
                 }
+                .pickerStyle(.inline)
+                Picker("Dot Color", selection: $dotColor) {
+                    ForEach(DotColor.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.menu)
             }
         }
 
         Settings {
-            HStack(spacing: 0) {
-                Text("Appearance").themeText(Theme.Text.body).accessibilityHidden(true)
-                    .frame(width: Theme.Layout.editLabel, alignment: .leading)
-                PillChoice(label: "Appearance", options: Appearance.allCases.map { ($0, $0.rawValue) }, selection: $appearance)
-                Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: Theme.Space.x16) {
+                settingsRow("Appearance") {
+                    PillChoice(label: "Appearance", options: Appearance.allCases.map { ($0, $0.rawValue) }, selection: $appearance)
+                }
+                settingsRow("Dot color") { DotColorChoice(selection: $dotColor) }
             }
             .padding(Theme.Space.x24)
             .frame(width: Theme.Layout.settings)
             .themeGround()
             .focusEffectDisabled()
-            .preferredColorScheme(appearance.scheme)
+            .themeAppearance(appearance, dotColor: dotColor)
+        }
+    }
+    private func settingsRow(_ label: String, @ViewBuilder control: () -> some View) -> some View {
+        HStack(spacing: 0) {
+            Text(label).themeText(Theme.Text.body).accessibilityHidden(true)
+                .frame(width: Theme.Layout.editLabel, alignment: .leading)
+            control()
+            Spacer(minLength: 0)
         }
     }
 }

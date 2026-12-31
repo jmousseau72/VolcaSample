@@ -153,7 +153,7 @@ private struct PartLane: View, Equatable {
     }
 
     private var slot: String { String(format: "%03d", track.sampleIndex) }
-    private var nameColor: Color { !track.enabled ? Theme.faint : isSelected ? Theme.ink : Theme.muted }
+    private var nameColor: Theme.Token { !track.enabled ? Theme.faint : isSelected ? Theme.ink : Theme.muted }
     private var nameHelp: String { "\(sampleName)\(track.enabled ? "" : " · Muted"). Click to edit part \(track.id + 1)" }
 
     private var nameButton: some View {
@@ -191,7 +191,7 @@ private struct PartLane: View, Equatable {
         let plays = isActive && track.enabled
         let isBeat = step.isMultiple(of: 4) && isActive
         let size = isHit ? Theme.Layout.hitDot : isBeat ? Theme.Layout.beatDot : Theme.Layout.offDot
-        let color: Color = isHit ? (plays ? Theme.accent : Theme.faint) : (isBeat ? Theme.faint : Theme.dot)
+        let color = isHit ? (plays ? Theme.accent : Theme.faint) : (isBeat ? Theme.faint : Theme.dot)
         let state = !isHit ? "Off" : plays ? "Hit" : isActive ? "Hit, part muted" : "Hit, step skipped"
         return Button { toggleHit(step) } label: {
             Circle()
@@ -215,10 +215,10 @@ private struct PartLane: View, Equatable {
 struct HoverText: View {
     let text: String
     let role: Theme.TypeRole
-    let color: Color
+    let color: Theme.Token
     @State private var isHovered = false
 
-    init(_ text: String, role: Theme.TypeRole, color: Color) {
+    init(_ text: String, role: Theme.TypeRole, color: Theme.Token) {
         self.text = text
         self.role = role
         self.color = color

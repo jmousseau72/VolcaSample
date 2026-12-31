@@ -133,7 +133,7 @@ The fingerprint hashes occupied sample slots in ascending order using their two-
 
 ## Design system
 
-`Sources/VolcaDeskMac/Theme.swift` holds every colour, type role, spacing step and line width, as set out in the [UI redesign spec](../docs/ui-redesign-spec.md). Views use these tokens and never raw values. The colours follow the Light and Dark appearances, and macOS Increase Contrast strengthens the quieter ones. The Appearance menu and Settings support System, Light and Dark.
+`Sources/VolcaDeskMac/Theme.swift` holds every colour, type role, spacing step and line width, as set out in the [UI redesign spec](../docs/ui-redesign-spec.md). Views use these tokens and never raw values. The colours follow the Light and Dark appearances, and macOS Increase Contrast strengthens the quieter ones. The Appearance menu and Settings offer System, Light, Dark and Onyx (near-black), plus the dot color used for hits, the selected duration line and the trim handles.
 
 Archivo, Inter and JetBrains Mono are bundled from `Sources/VolcaDeskMac/Resources/Fonts` with their SIL Open Font License files. If a font cannot be loaded, the matching system face is used.
 

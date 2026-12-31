@@ -81,7 +81,7 @@ struct TextButtonStyle: ButtonStyle {
 
     private struct Label: View {
         let configuration: Configuration
-        let color: Color
+        let color: Theme.Token
         let role: Theme.TypeRole
         @Environment(\.isEnabled) private var isEnabled
         @State private var isHovered = false

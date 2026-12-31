@@ -274,3 +274,8 @@ There are no animations, so Reduce Motion changes nothing. Increase Contrast was
 | Dark document icon | Light page only | macOS ignores dark document icons |
 | Separate small app icon | One drawing at every size | macOS 27 reframes legacy sizes |
 | Visible focus on every control | The Samples list shows only its selected lane | A ring around the whole list would read as a panel |
+
+## 9. Added after the review (2026-12-30)
+
+- **Onyx:** a near-black appearance beside System, Light and Dark. Tokens now read the theme from the view environment, so a change repaints open windows and sheets.
+- **Dot color:** Amber (default), Coral, Pink, Violet, Blue or Green, in Settings and the Appearance menu.

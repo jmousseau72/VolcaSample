@@ -302,7 +302,7 @@ private struct SampleLane: View {
     let play: () -> Void
     @State private var isHovered = false
 
-    private var textColor: Color { sample.isEmpty && !isSelected ? Theme.faint : isSelected || isHovered ? Theme.ink : Theme.muted }
+    private var textColor: Theme.Token { sample.isEmpty && !isSelected ? Theme.faint : isSelected || isHovered ? Theme.ink : Theme.muted }
     private var showsLevel: Bool { sample.hasAudio && String(format: "%.0f", sample.levelPercent) != "100" }
     private var showsSpeed: Bool { sample.hasAudio && String(format: "%.2f", sample.speedRatio) != "1.00" }
 
@@ -390,7 +390,7 @@ struct SampleWaveform: View {
             var kept = context
             kept.clip(to: Path(CGRect(x: size.width * trimRange.lowerBound, y: 0,
                                       width: size.width * (trimRange.upperBound - trimRange.lowerBound), height: size.height)))
-            if trimRange != 0...1 { kept.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Theme.bg)) }
+            if trimRange != 0...1 { kept.fill(Path(CGRect(origin: .zero, size: size)), with: .style(Theme.bg)) }
             Self.draw(shape, in: kept, size: size, color: Theme.ink)
         }
         .frame(height: Theme.Layout.waveform)
@@ -409,12 +409,12 @@ struct SampleWaveform: View {
         .accessibilityLabel("Waveform of \(sample.name), \(String(format: "%.3f", sample.duration)) seconds")
     }
 
-    private static func draw(_ shape: Path, in context: GraphicsContext, size: CGSize, color: Color) {
+    private static func draw(_ shape: Path, in context: GraphicsContext, size: CGSize, color: Theme.Token) {
         var baseline = Path()
         baseline.move(to: CGPoint(x: 0, y: size.height / 2))
         baseline.addLine(to: CGPoint(x: size.width, y: size.height / 2))
-        context.stroke(baseline, with: .color(color), lineWidth: Theme.Stroke.rule)
-        context.fill(shape, with: .color(color))
+        context.stroke(baseline, with: .style(color), lineWidth: Theme.Stroke.rule)
+        context.fill(shape, with: .style(color))
     }
 
     private static func shape(_ values: [VolcaSample.WaveformRange], in size: CGSize) -> Path {

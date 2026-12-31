@@ -4,7 +4,7 @@ A native macOS sample librarian and pattern editor for the **KORG Volca Sample 2
 
 ## macOS 0.1.0 development build
 
-The Mac application targets macOS 14 and later, with System, Light and Dark appearance settings and support for Increase Contrast.
+The Mac application targets macOS 14 and later, with System, Light, Dark and Onyx appearances, a choice of six dot colors, and support for Increase Contrast.
 
 - Connect over USB MIDI and read all 200 sample slot headers, recorded sample audio and 16 stored patterns. Inspect signed PCM waveforms and connection diagnostics.
 - Audition samples and patterns locally with tempo, pitch and amplitude envelopes, hi-cut filtering, stereo reverb and motion playback.
@@ -20,7 +20,7 @@ The Mac application targets macOS 14 and later, with System, Light and Dark appe
 
 ### Design
 
-The Mac interface follows the [UI redesign spec](docs/ui-redesign-spec.md): one ground colour, thin lanes in place of panels, and amber for one thing per screen. The boards are in [docs/design](docs/design/README.md), and every colour, font and spacing value lives in [Theme.swift](macOS/Sources/VolcaDeskMac/Theme.swift).
+The Mac interface follows the [UI redesign spec](docs/ui-redesign-spec.md): one ground colour, thin lanes in place of panels, and one accent color, amber by default, for one thing per screen. The boards are in [docs/design](docs/design/README.md), and every colour, font and spacing value lives in [Theme.swift](macOS/Sources/VolcaDeskMac/Theme.swift).
 
 ### Build and run on Mac
 
