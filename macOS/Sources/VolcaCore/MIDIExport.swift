@@ -61,6 +61,45 @@ public enum MIDIExport {
         return Result(directory: directory, patternCount: library.patterns.count, partCount: partCount)
     }
 
+    /// The whole song as one format 1 file: a conductor track with a marker for
+    /// every section, then ten part tracks.
+    public static func writeSong(_ song: VolcaSong, library: VolcaLibrary, mapping: Mapping, to url: URL) throws {
+        let timeline = try SongTimeline(song, patterns: library.patterns)
+        let duration = timeline.steps.count * ticksPerStep
+        var conductor = TrackBuilder(name: song.displayName)
+        conductor.addTempo(song.tempo)
+        for (index, start) in timeline.sectionStarts.enumerated() {
+            let pattern = timeline.steps[start].pattern
+            let marker = String(format: "%d - Pattern %02d %@", index + 1, pattern.id + 1, pattern.displayName)
+            conductor.meta(0x06, payload: Array(marker.utf8), at: start * ticksPerStep)
+        }
+        let parts = (0..<10).map { Part($0, timeline: timeline, samples: library.samples, tempo: song.tempo, mapping: mapping) }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        try Task.checkCancellation()
+        try fileData(format: 1, tracks: [conductor.finish(at: duration)] + parts.map { $0.trackData(tempo: nil, duration: duration) })
+            .write(to: url, options: .atomic)
+    }
+
+    /// Ten format 0 files, one for each part, all as long as the song.
+    public static func writeSongParts(_ song: VolcaSong, library: VolcaLibrary, mapping: Mapping, in parent: URL,
+                                      progress: (WAVLibraryExport.Progress) async -> Void = { _ in }) async throws -> SongExport.FolderResult {
+        let timeline = try SongTimeline(song, patterns: library.patterns)
+        let duration = timeline.steps.count * ticksPerStep
+        let directory = try await ExportDirectory.write(in: parent, name: SongExport.fileName(song) + " MIDI Parts") { staging in
+            for index in 0..<10 {
+                let part = Part(index, timeline: timeline, samples: library.samples, tempo: song.tempo, mapping: mapping)
+                let file = part.name + ".mid"
+                await progress(.init(completed: index, total: 10, currentFile: file))
+                try Task.checkCancellation()
+                try fileData(format: 0, tracks: [part.trackData(tempo: song.tempo, duration: duration)])
+                    .write(to: staging.appendingPathComponent(file), options: .atomic)
+            }
+            await progress(.init(completed: 10, total: 10, currentFile: "Finishing MIDI export"))
+        }
+        return SongExport.FolderResult(directory: directory, fileCount: 10)
+    }
+
     private static func patternName(_ pattern: VolcaPattern, tempo: Int) -> String {
         let slot = String(format: "%02d", pattern.id + 1)
         return "\(slot) - \(WAVExport.fileNameComponent(pattern.displayName)) - \(tempo) BPM"
@@ -117,14 +156,28 @@ public enum MIDIExport {
             name = "Part \(part) - \(slot) \(WAVExport.fileNameComponent(sampleName))"
             muted = !track.enabled
             channel = mapping == .samplerTracks ? UInt8(track.id) : 9
-            guard track.enabled else { notes = []; return }
+            notes = Self.notes(part: track.id, steps: activeSteps.map { (pattern, $0) }, cuts: [], tempo: tempo, mapping: mapping)
+        }
 
-            let hits = activeSteps.indices.filter { track.hasHit(at: activeSteps[$0]) }
+        /// One part of a whole song.
+        init(_ part: Int, timeline: SongTimeline, samples: [VolcaSample], tempo: Int, mapping: Mapping) {
+            name = timeline.partName(part, samples: samples)
+            muted = timeline.sectionStarts.allSatisfy { !timeline.steps[$0].pattern.tracks[part].enabled }
+            channel = mapping == .samplerTracks ? UInt8(part) : 9
+            let cuts = timeline.sectionStarts.filter { timeline.cuts[$0] & (1 << UInt16(part)) != 0 }
+            notes = Self.notes(part: part, steps: timeline.steps.map { ($0.pattern, $0.position.step) }, cuts: cuts, tempo: tempo, mapping: mapping)
+        }
+
+        /// `cuts` are the steps at which a sound still waiting on its trigger delay is dropped.
+        private static func notes(part: Int, steps: [(pattern: VolcaPattern, step: Int)], cuts: [Int], tempo: Int, mapping: Mapping) -> [Note] {
+            let hits = steps.indices.filter { steps[$0].pattern.tracks[part].enabled && steps[$0].pattern.tracks[part].hasHit(at: steps[$0].step) }
             var triggers: [Note] = []
+            var nextCut = cuts[...]
             for (index, ordinal) in hits.enumerated() {
-                let step = activeSteps[ordinal]
-                let values = PatternStepParameters(pattern: pattern, part: track.id, step: step)
-                let nextOrdinal = index + 1 < hits.count ? hits[index + 1] : activeSteps.count
+                let (pattern, step) = steps[ordinal]
+                let values = PatternStepParameters(pattern: pattern, part: part, step: step)
+                nextCut = nextCut.drop { $0 <= ordinal }
+                let nextOrdinal = min(index + 1 < hits.count ? hits[index + 1] : steps.count, nextCut.first ?? steps.count)
                 let startFrame = PreviewMixer.cycleFrameCount(activeSteps: ordinal, tempo: tempo)
                 let delayFrames = Int(Double(values.value(.triggerDelay) & 127) / 127 * Double(PreviewMixer.stepUnits) / Double(tempo))
                 let triggerFrame = startFrame + delayFrames
@@ -142,19 +195,19 @@ public enum MIDIExport {
                 switch mapping {
                 case .samplerTracks:
                     let stepPosition = triggerFrame * tempo
-                    let onsetOrdinal = min(activeSteps.count - 1, stepPosition / PreviewMixer.stepUnits)
+                    let onsetOrdinal = min(steps.count - 1, stepPosition / PreviewMixer.stepUnits)
                     let phase = Double(stepPosition % PreviewMixer.stepUnits) / Double(PreviewMixer.stepUnits)
-                    let effects = PreviewPartEffects(pattern: pattern, part: track.id, step: activeSteps[onsetOrdinal])
+                    let effects = PreviewPartEffects(pattern: steps[onsetOrdinal].pattern, part: part, step: steps[onsetOrdinal].step)
                     let semitones = Int((effects.speed.value(at: phase) * 12).rounded())
                     pitch = UInt8(clamping: max(0, min(127, 60 + semitones)))
                     pan = values.value(.pan) & 127
                 case .drumRack:
-                    pitch = UInt8(36 + track.id)
+                    pitch = UInt8(36 + part)
                     pan = nil
                 }
                 triggers.append(Note(start: tick, end: end, pitch: pitch, velocity: velocity, pan: pan))
             }
-            notes = triggers
+            return triggers
         }
 
         func trackData(tempo: Int?, duration: Int) -> Data {

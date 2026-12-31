@@ -13,7 +13,7 @@ open build/macOS/VolcaDesk.app
 
 The script uses the release configuration and signs the application bundle ad hoc for local use. If the standalone Command Line Tools are selected and XCTest is unavailable, select the installed Xcode toolchain for the command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. See [build instructions](../docs/BUILD.md#build-the-native-macos-app).
 
-Run the tests with `swift test --package-path macOS`. All 67 tests passed for this milestone. They cover identification, stale echoes, fragmented SysEx, MIDI 1.0 Universal MIDI Packet framing, endpoint pairing, KORG 7-bit packing, catalog and PCM reads, sample conversion and editing, library archives, blank pattern initialization, part and step editing, preview effects, WAV mixes and stems, MIDI export/import and verified device writes. The automated suite uses generated fixtures and simulated transfers, so it can run without a connected Volca. See [native macOS validation](../docs/TESTING.md#native-macos-validation) for physical device checks.
+Run the tests with `swift test --package-path macOS`. All 77 tests passed for this milestone. They cover identification, stale echoes, fragmented SysEx, MIDI 1.0 Universal MIDI Packet framing, endpoint pairing, KORG 7-bit packing, catalog and PCM reads, sample conversion and editing, library archives, blank pattern initialization, part and step editing, preview effects, WAV mixes and stems, MIDI export/import and verified device writes. The automated suite uses generated fixtures and simulated transfers, so it can run without a connected Volca. See [native macOS validation](../docs/TESTING.md#native-macos-validation) for physical device checks.
 
 ## Quick start
 
@@ -21,7 +21,8 @@ Run the tests with `swift test --package-path macOS`. All 67 tests passed for th
 2. In **Samples**, choose **Import Audio** to convert new sounds, and use the waveform and **Edit** controls to prepare them.
 3. In **Patterns**, choose **File → New Pattern…** to compose from scratch or **File → Import MIDI…** to convert an existing DAW composition. Select a destination, assign samples, edit the grid and audition with the local transport.
 4. Save your edits locally. If working from a local archive, use **Compare** when connected. Review the staged changes, then choose **Send** in **Samples** for samples or in **Patterns** for sequences. Send any required sample changes before the patterns that use them.
-5. Use the export commands in the File menu for DAW-ready WAV files or MIDI, one at a time or as a batch.
+5. In **Song**, chain patterns into an arrangement. See [Arrange songs](#arrange-songs).
+6. Use the export commands in the File menu for DAW-ready WAV files or MIDI, one at a time or as a batch.
 
 | Keyboard shortcut | Action |
 | --- | --- |
@@ -29,8 +30,14 @@ Run the tests with `swift test --package-path macOS`. All 67 tests passed for th
 | Command+D | Read from Volca |
 | Command+R | Refresh MIDI ports |
 | Command+S / Shift+Command+S | Save library / save a separate copy |
+| Option+Command+S | Save song |
+| Command+? | Open the help guide |
 | Space / Command+Period | Toggle playback / stop preview |
-| Command+Z / Shift+Command+Z | Undo / redo the selected pattern edit |
+| Command+Z / Shift+Command+Z | Undo / redo the selected pattern edit, or the last song edit in **Song** |
+| Up / Down, Home / End | Select a song section |
+| Left / Right | Change the repeats of the selected section |
+| Option+Up / Option+Down | Move the selected section |
+| Delete | Remove the selected section |
 
 The Volca has 200 addressable sample slots and 16 stored patterns, each with ten parts and up to 16 active steps. Pattern creation and MIDI import target existing pattern slots in the working library. Device writes require an explicit transfer confirmation.
 
@@ -69,6 +76,23 @@ The mixer applies a bipolar pitch envelope on each note, a variable two-pole hi-
 The exact DSP curves are unpublished. The preview uses approximate pitch depth (up to two octaves in either direction), envelope timing, logarithmic filter cutoff and stereo reverb. Preview tempo and reverb mix are local settings. See the [KORG Volca Sample 2 owner's manual](https://cdn.korg.com/us/support/download/files/f1a4d55aaf79955cf400a28da7080a7f.pdf) for the hardware controls.
 
 The effects tests verify pitch-rate changes in both directions, four-point motion interpolation, hi-cut frequency attenuation, per-part reverb routing, loop continuity, pause and stop, and tail decay. An optimized render of all 16 patterns in the saved library produced 6,144,000 finite stereo frames across dry and wet playback runs, with reverb affecting all 12 populated patterns.
+
+## Arrange songs
+
+- In **Song**, choose a pattern pad to add it after the selected section. A section is one pattern and how often it repeats, from 1 to 64 times. A song holds up to 256 sections. Drag a section to move it. Its context menu can play from there, change its pattern, duplicate or remove it.
+- The song has its own tempo, from 40 to 240 BPM. A skipped step takes no time, just as in Patterns, and a fully skipped pattern plays as 16 silent steps. Sounds ring on into the next section unless the part changes its sample there or is muted.
+- A song stores pattern slots, not copies. Editing a pattern changes every section that uses it.
+- **File → Save Song** (Option+Command+S) writes a separate `.vdsong` file, because the KORG library format has no place for songs. Keep it with the library it was made from. The app says when the patterns in the open library have other names.
+- The Volca has no song mode that VolcaDesk can write to, so songs are never sent to it.
+
+**File → Export Song** has four commands:
+
+| Command | Result |
+| --- | --- |
+| Mix WAV… | One 48 kHz, 16-bit stereo file of the whole song. |
+| Part Stems… | A folder of ten 48 kHz, 32-bit float stereo files, all the same length. Together they give the mix before clipping. |
+| MIDI Song… | One format 1 file with a tempo track, ten part tracks and a marker at each section. |
+| MIDI Parts… | A folder of ten format 0 files, all as long as the song. |
 
 ## Export WAV files
 

@@ -6,6 +6,7 @@ struct PatternPad<Menu: View>: View {
     let patterns: [VolcaPattern]
     let selection: Int?
     let tooltip: (VolcaPattern) -> String
+    var hint = ""
     let select: (Int) -> Void
     @ViewBuilder let menu: (VolcaPattern) -> Menu
 
@@ -18,6 +19,7 @@ struct PatternPad<Menu: View>: View {
                     .help(tooltip(pattern))
                     .contextMenu { menu(pattern) }
                     .accessibilityLabel("Pattern \(pattern.id + 1), \(pattern.displayName)")
+                    .accessibilityHint(hint)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }

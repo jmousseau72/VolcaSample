@@ -337,7 +337,7 @@ final class MIDIConnection: ObservableObject {
         }
     }
 
-    private func exportWAV(name: String, format: String, render: @escaping @Sendable (URL) throws -> WAVExport.Result) {
+    private func exportWAV(name: String, format: String, showsResult: Bool = false, render: @escaping @Sendable (URL) throws -> WAVExport.Result) {
         guard canExportAudio else { return }
         let panel = NSSavePanel()
         panel.title = "Export WAV"
@@ -349,11 +349,13 @@ final class MIDIConnection: ObservableObject {
         panel.nameFieldStringValue = WAVExport.fileNameComponent(name)
         guard panel.runModal() == .OK, let url = panel.url, canExportAudio else { return }
         let destination = url.pathExtension.lowercased() == "wav" ? url : url.appendingPathExtension("wav")
+        if showsResult { batchExportResult = nil }
         startFileExport(message: "Exporting \(destination.lastPathComponent)…", render: {
             try render(destination)
         }) { result in
             self.record(String(format: "Exported %@ · %.3f s · %d Hz · %d channel(s).",
                                destination.lastPathComponent, result.duration, result.sampleRate, result.channels))
+            if showsResult { self.batchExportResult = ExportedFolder(directory: destination, message: "Exported \(destination.lastPathComponent)") }
         }
     }
 
@@ -447,8 +449,77 @@ final class MIDIConnection: ObservableObject {
         }
     }
 
+    // MARK: Song exports
+
+    func exportSongMix(_ song: VolcaSong, reverbMix: Double) {
+        guard canExportAudio, let library else { return }
+        let wet = Int((reverbMix * 100).rounded())
+        exportWAV(name: SongExport.fileName(song), format: "48 kHz · 16-bit stereo · the whole song at \(song.tempo) BPM · \(wet)% reverb mix with decay tail",
+                  showsResult: true) { url in
+            try SongExport.writeMix(song, library: library, reverbMix: reverbMix, to: url)
+        }
+    }
+
+    func exportSongStems(_ song: VolcaSong, reverbMix: Double) {
+        guard canExportAudio, let library else { return }
+        let panel = exportFolderPanel(title: "Export Song Stems",
+                                     message: "Export \(song.displayName) as 10 stereo, 48 kHz, 32-bit float WAVs, one for each part and all as long as the song. Muted and unused parts export as silence.")
+        guard panel.runModal() == .OK, let parent = panel.url, canExportAudio else { return }
+        prepareFolderExport(total: 10)
+        startFileExport(message: "Exporting song stems…", render: { [weak self] in
+            try await SongExport.writeStems(song, library: library, reverbMix: reverbMix, in: parent) { progress in
+                await self?.updateBatchExportProgress(progress)
+            }
+        }) { result in
+            self.finishFolderExport(directory: result.directory, message: "Exported \(result.fileCount) stems · \(song.displayName)")
+        }
+    }
+
+    func exportSongMIDI(_ song: VolcaSong) {
+        guard canExportMIDI, let library else { return }
+        let panel = NSSavePanel()
+        panel.title = "Export Song MIDI"
+        panel.message = "One MIDI file with a track for each of the ten parts and a marker at every section."
+        panel.prompt = "Export"
+        panel.allowedContentTypes = [.midi]
+        panel.canCreateDirectories = true
+        panel.directoryURL = libraryFileURL?.deletingLastPathComponent()
+        panel.nameFieldStringValue = SongExport.fileName(song)
+        let selectedMapping = addMappingChoice(to: panel)
+        guard panel.runModal() == .OK, let url = panel.url, let mapping = selectedMapping(), canExportMIDI else { return }
+        let destination = ["mid", "midi"].contains(url.pathExtension.lowercased()) ? url : url.appendingPathExtension("mid")
+        batchExportResult = nil
+        startFileExport(message: "Exporting \(destination.lastPathComponent)…", render: {
+            try MIDIExport.writeSong(song, library: library, mapping: mapping, to: destination)
+        }) { _ in
+            self.finishFolderExport(directory: destination, message: "Exported \(destination.lastPathComponent)")
+        }
+    }
+
+    func exportSongMIDIParts(_ song: VolcaSong) {
+        guard canExportMIDI, let library else { return }
+        guard let (parent, mapping) = chooseMIDIFolder(title: "Export Song MIDI Parts",
+                                                      message: "Export \(song.displayName) as ten MIDI files, one for each part and all as long as the song."),
+              canExportMIDI else { return }
+        prepareFolderExport(total: 10)
+        startFileExport(message: "Exporting song MIDI parts…", render: { [weak self] in
+            try await MIDIExport.writeSongParts(song, library: library, mapping: mapping, in: parent) { progress in
+                await self?.updateBatchExportProgress(progress)
+            }
+        }) { result in
+            self.finishFolderExport(directory: result.directory, message: "Exported \(result.fileCount) MIDI parts · \(song.displayName)")
+        }
+    }
+
     private func chooseMIDIFolder(title: String, message: String) -> (URL, MIDIExport.Mapping)? {
         let panel = exportFolderPanel(title: title, message: message)
+        let mapping = addMappingChoice(to: panel)
+        guard panel.runModal() == .OK, let parent = panel.url, let selected = mapping() else { return nil }
+        return (parent, selected)
+    }
+
+    /// Adds the note mapping menu to a panel. Call the result once the panel has closed.
+    private func addMappingChoice(to panel: NSSavePanel) -> () -> MIDIExport.Mapping? {
         let mapping = NSPopUpButton(frame: .zero, pullsDown: false)
         mapping.addItems(withTitles: MIDIExport.Mapping.allCases.map(\.rawValue))
         let options = NSStackView(views: [NSTextField(labelWithString: "MIDI note mapping"), mapping])
@@ -457,10 +528,8 @@ final class MIDIConnection: ObservableObject {
         options.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
         options.frame = NSRect(origin: .zero, size: options.fittingSize)
         panel.accessoryView = options
-        panel.isAccessoryViewDisclosed = true
-        guard panel.runModal() == .OK, let parent = panel.url,
-              let title = mapping.titleOfSelectedItem, let selected = MIDIExport.Mapping(rawValue: title) else { return nil }
-        return (parent, selected)
+        (panel as? NSOpenPanel)?.isAccessoryViewDisclosed = true
+        return { mapping.titleOfSelectedItem.flatMap(MIDIExport.Mapping.init) }
     }
 
     private func exportFolderPanel(title: String, message: String) -> NSOpenPanel {

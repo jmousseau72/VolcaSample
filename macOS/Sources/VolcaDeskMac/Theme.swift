@@ -89,6 +89,8 @@ enum Theme {
         static let playGlyph: CGFloat = 16
         /// The icon beside a section name in the top row.
         static let sectionIcon: CGFloat = 13
+        /// The drawn Volca beside Device, sized to match the symbols.
+        static let deviceIcon = CGSize(width: 18, height: 12)
         /// The speaker beside the sample that is playing.
         static let speakerIcon: CGFloat = 11
         static let pill: CGFloat = 28
@@ -118,6 +120,15 @@ enum Theme {
         static let sampleReadout: CGFloat = 72
         static let selectedDurationDot: CGFloat = 12
         static let durationDot: CGFloat = 6
+        static let songLane: CGFloat = 40
+        static let songName: CGFloat = 200
+        static let songRepeats: CGFloat = 104
+        static let songTime: CGFloat = 48
+        static let helpWindow = CGSize(width: 860, height: 640)
+        static let helpMinimum = CGSize(width: 680, height: 420)
+        static let helpTopics: CGFloat = 180
+        /// The label or shortcut before a help entry.
+        static let helpTerm: CGFloat = 160
         static let waveform: CGFloat = 120
         static let editSheet = CGSize(width: 720, height: 600)
         static let editLane: CGFloat = 44

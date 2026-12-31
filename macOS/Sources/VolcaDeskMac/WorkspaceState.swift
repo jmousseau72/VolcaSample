@@ -5,14 +5,17 @@ import VolcaCore
 enum LibrarySection: String, CaseIterable, Identifiable {
     case samples = "Samples"
     case patterns = "Patterns"
+    case song = "Song"
     case device = "Device"
     var id: Self { self }
 
-    var symbol: String {
+    /// Device has a drawn icon instead, DeviceIcon.
+    var symbol: String? {
         switch self {
         case .samples: "waveform"
         case .patterns: "circle.grid.3x3.fill"
-        case .device: "pianokeys"
+        case .song: "music.note.list"
+        case .device: nil
         }
     }
 }
@@ -48,12 +51,15 @@ final class WorkspaceState: ObservableObject {
         }
     }
 
-    /// Pattern history belongs to the Patterns screen. Everywhere else, and in
+    /// Pattern and song history belong to their own screens. Everywhere else, and in
     /// any text field, undo goes to whatever is being edited.
-    func undo(redo: Bool, connection: MIDIConnection) {
+    func undo(redo: Bool, connection: MIDIConnection, song: SongDocument) {
         let window = NSApp.keyWindow
-        if section == .patterns, let patternID, window?.sheetParent == nil, !(window?.firstResponder is NSText) {
+        let isEditingText = window?.sheetParent != nil || window?.firstResponder is NSText
+        if section == .patterns, let patternID, !isEditingText {
             if redo { connection.redoPattern(patternID) } else { connection.undoPattern(patternID) }
+        } else if section == .song, !isEditingText {
+            if redo { song.redo() } else { song.undo() }
         } else {
             NSApp.sendAction(Selector((redo ? "redo:" : "undo:")), to: nil, from: nil)
         }

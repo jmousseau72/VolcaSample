@@ -5,6 +5,7 @@ import VolcaCore
 @MainActor
 private final class VolcaDeskApplicationDelegate: NSObject, NSApplicationDelegate {
     weak var connection: MIDIConnection?
+    weak var song: SongDocument?
 
     /// Before the first window, so it never flashes in the wrong appearance.
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -12,9 +13,11 @@ private final class VolcaDeskApplicationDelegate: NSObject, NSApplicationDelegat
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let connection, !connection.canQuitImmediately else { return .terminateNow }
+        guard let connection, !connection.canQuitImmediately || song?.hasUnsavedChanges == true else { return .terminateNow }
         Task { @MainActor in
-            let confirmed = await connection.confirmQuit()
+            var confirmed = connection.canQuitImmediately
+            if !confirmed { confirmed = await connection.confirmQuit() }
+            if confirmed, let song { confirmed = await song.confirmReplacement(action: "Quit", library: connection.library) }
             sender.reply(toApplicationShouldTerminate: confirmed)
         }
         return .terminateLater
@@ -29,6 +32,7 @@ struct VolcaDeskApp: App {
     @StateObject private var connection = MIDIConnection()
     @StateObject private var player = AudioPreviewPlayer()
     @StateObject private var workspace = WorkspaceState()
+    @StateObject private var song = SongDocument()
     @AppStorage("auditionOnSelection") private var auditionOnSelection = true
     @AppStorage("showEmptySlots") private var showEmptySlots = false
 
@@ -43,10 +47,16 @@ struct VolcaDeskApp: App {
 
     var body: some Scene {
         Window("VolcaDesk", id: "connection") {
-            LibraryWorkspace(connection: connection, player: player, workspace: workspace)
+            LibraryWorkspace(connection: connection, player: player, workspace: workspace, song: song)
                 .themeAppearance(appearance, dotColor: dotColor)
-                .onAppear { applicationDelegate.connection = connection }
-                .onOpenURL { connection.openLibrary(at: $0) }
+                .onAppear {
+                    applicationDelegate.connection = connection
+                    applicationDelegate.song = song
+                }
+                .onOpenURL { url in
+                    if url.pathExtension.lowercased() == VolcaSongFile.fileExtension { song.open(url, library: connection.library, opened: showSong) }
+                    else { connection.openLibrary(at: url) }
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(Theme.Layout.windowDefault)
@@ -60,6 +70,9 @@ struct VolcaDeskApp: App {
                     .disabled(!connection.canEditPatterns)
                 Button("Import MIDI…") { workspace.ask(.importMIDI) }
                     .disabled(!connection.canEditPatterns)
+                Divider()
+                Button("New Song") { song.new(library: connection.library); showSong() }
+                Button("Open Song…") { song.open(library: connection.library, opened: showSong) }
             }
             CommandGroup(replacing: .saveItem) {
                 Button("Save Library") { connection.saveLibrary() }
@@ -68,6 +81,12 @@ struct VolcaDeskApp: App {
                 Button("Save Library As…") { connection.saveLibrary(asNew: true) }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                     .disabled(!connection.canSaveLibrary)
+                Divider()
+                Button("Save Song") { song.save(library: connection.library) }
+                    .keyboardShortcut("s", modifiers: [.command, .option])
+                    .disabled(connection.library == nil)
+                Button("Save Song As…") { song.save(asNew: true, library: connection.library) }
+                    .disabled(connection.library == nil)
                 Divider()
                 Menu("Export Sample") {
                     Button("Preview (level and speed)…") { if let sample { connection.exportSample(sample, mode: .preview) } }
@@ -83,16 +102,27 @@ struct VolcaDeskApp: App {
                         .disabled(!connection.canExportMIDI)
                 }
                 .disabled(pattern == nil)
+                Menu("Export Song") {
+                    Button("Mix WAV…") { connection.exportSongMix(song.song, reverbMix: player.reverbMix) }
+                        .disabled(!connection.canExportAudio)
+                    Button("Part Stems…") { connection.exportSongStems(song.song, reverbMix: player.reverbMix) }
+                        .disabled(!connection.canExportAudio)
+                    Button("MIDI Song…") { connection.exportSongMIDI(song.song) }
+                        .disabled(!connection.canExportMIDI)
+                    Button("MIDI Parts…") { connection.exportSongMIDIParts(song.song) }
+                        .disabled(!connection.canExportMIDI)
+                }
+                .disabled(song.song.sections.isEmpty)
                 Button("Batch WAV Export…") { connection.exportLibraryWAV(tempo: player.tempo, reverbMix: player.reverbMix) }
                     .disabled(!connection.canExportLibrary)
                 Button("Batch MIDI Export…") { connection.exportLibraryMIDI(tempo: player.tempo) }
                     .disabled(!connection.canExportAllMIDI)
             }
             CommandGroup(replacing: .undoRedo) {
-                Button(pattern == nil ? "Undo" : "Undo Pattern Edit") { workspace.undo(redo: false, connection: connection) }
+                Button(undoTitle("Undo")) { workspace.undo(redo: false, connection: connection, song: song) }
                     .keyboardShortcut("z", modifiers: .command)
                     .disabled(pattern.map { !connection.canUndoPattern($0.id) } ?? false)
-                Button(pattern == nil ? "Redo" : "Redo Pattern Edit") { workspace.undo(redo: true, connection: connection) }
+                Button(undoTitle("Redo")) { workspace.undo(redo: true, connection: connection, song: song) }
                     .keyboardShortcut("z", modifiers: [.command, .shift])
                     .disabled(pattern.map { !connection.canRedoPattern($0.id) } ?? false)
             }
@@ -122,6 +152,7 @@ struct VolcaDeskApp: App {
                 Button("Preview Levels…") { workspace.openPreviewLevels() }
                     .disabled(connection.library == nil || workspace.section == .device)
             }
+            HelpCommands()
             CommandMenu("Appearance") {
                 Picker("Appearance", selection: $appearance) {
                     ForEach(Appearance.allCases) { Text($0.rawValue).tag($0) }
@@ -133,6 +164,12 @@ struct VolcaDeskApp: App {
                 .pickerStyle(.menu)
             }
         }
+
+        Window("VolcaDesk Help", id: HelpView.windowID) {
+            HelpView().themeAppearance(appearance, dotColor: dotColor)
+        }
+        .defaultSize(Theme.Layout.helpWindow)
+        .commandsRemoved()
 
         Settings {
             VStack(alignment: .leading, spacing: Theme.Space.x16) {
@@ -148,6 +185,13 @@ struct VolcaDeskApp: App {
             .themeAppearance(appearance, dotColor: dotColor)
         }
     }
+
+    private func showSong() { workspace.section = .song }
+
+    private func undoTitle(_ verb: String) -> String {
+        workspace.section == .song ? "\(verb) Song Edit" : pattern == nil ? verb : "\(verb) Pattern Edit"
+    }
+
     private func settingsRow(_ label: String, @ViewBuilder control: () -> some View) -> some View {
         HStack(spacing: 0) {
             Text(label).themeText(Theme.Text.body).accessibilityHidden(true)

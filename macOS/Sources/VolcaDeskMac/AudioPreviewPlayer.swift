@@ -51,10 +51,18 @@ final class AudioPreviewPlayer: ObservableObject {
     @Published private(set) var playhead = PreviewPlayhead.idle
     @Published private(set) var error: String?
     @Published var tempo = 120 {
-        didSet { mixer.change { $0.tempo = tempo }; refreshPlayhead() }
+        didSet {
+            guard playhead.target != .song else { return }
+            mixer.change { $0.tempo = tempo }
+            refreshPlayhead()
+        }
     }
     @Published var loopPattern = true {
-        didSet { mixer.change { $0.loopPattern = loopPattern } }
+        didSet { if playhead.target != .song { mixer.change { $0.loopPattern = loopPattern } } }
+    }
+    /// Songs normally play once, and keep their own tempo.
+    @Published var loopSong = false {
+        didSet { if playhead.target == .song { mixer.change { $0.loopPattern = loopSong } } }
     }
     @Published var volume = 0.65 {
         didSet { engine?.mainMixerNode.outputVolume = Float(volume) }
@@ -103,7 +111,11 @@ final class AudioPreviewPlayer: ObservableObject {
     func playPattern(_ pattern: VolcaPattern, samples: [VolcaSample]) {
         do {
             let plan = try PatternPreviewPlan(pattern: pattern, samples: samples)
-            mixer.change { $0.selectPattern(plan) }
+            mixer.change {
+                $0.selectPattern(plan)
+                $0.tempo = tempo
+                $0.loopPattern = loopPattern
+            }
             start()
         } catch { fail(error.localizedDescription) }
     }
@@ -124,6 +136,36 @@ final class AudioPreviewPlayer: ObservableObject {
         do {
             let plan = try PatternPreviewPlan(pattern: pattern, samples: samples)
             mixer.change { $0.updatePattern(plan) }
+            refreshPlayhead()
+        } catch { fail(error.localizedDescription) }
+    }
+
+    func playSong(_ song: VolcaSong, library: VolcaLibrary, from section: VolcaSong.Section.ID? = nil) {
+        do {
+            let plan = try PatternPreviewPlan(song: song, patterns: library.patterns, samples: library.samples, startingAt: section)
+            mixer.change {
+                $0.selectPattern(plan)
+                $0.tempo = song.tempo
+                $0.loopPattern = loopSong
+            }
+            start()
+        } catch { fail(error.localizedDescription) }
+    }
+
+    func toggleSong(_ song: VolcaSong, library: VolcaLibrary) {
+        if toggleCurrent(.song) { return }
+        playSong(song, library: library)
+    }
+
+    func updateSong(_ song: VolcaSong, library: VolcaLibrary) {
+        guard playhead.target == .song, playhead.state != .stopped else { return }
+        guard !song.sections.isEmpty else { stop(); return }
+        do {
+            let plan = try PatternPreviewPlan(song: song, patterns: library.patterns, samples: library.samples)
+            mixer.change {
+                $0.updateSong(plan)
+                $0.tempo = song.tempo
+            }
             refreshPlayhead()
         } catch { fail(error.localizedDescription) }
     }
@@ -200,7 +242,7 @@ final class AudioPreviewPlayer: ObservableObject {
         let next = mixer.change { $0.playhead }
         // The pattern grid shows the current step. Redrawing its buttons, table
         // and typography for every fractional playhead tick is unnecessary.
-        if stepChangesOnly, case .pattern = next.target,
+        if stepChangesOnly, next.step != nil, next.songPosition == playhead.songPosition,
            next.target == playhead.target, next.state == playhead.state,
            next.step == playhead.step, next.duration == playhead.duration {
             return

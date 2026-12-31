@@ -87,7 +87,8 @@ public enum WAVExport {
             return try writeWAV(to: url, sampleRate: PreviewMixer.sampleRate, channels: 2, encoding: .float32) { file in
                 try Task.checkCancellation()
                 let bytes = alignedFrames * 2 * Encoding.float32.bytesPerSample
-                try file.write(contentsOf: Data(repeating: 0, count: bytes))
+                guard bytes <= Encoding.float32.maximumDataBytes else { throw WAVExportError.tooLarge }
+                try writeSilence(bytes, to: file)
                 return bytes
             }
         }
@@ -99,16 +100,40 @@ public enum WAVExport {
         return try writePreview(&mixer, channels: 2, encoding: .float32, alignedFrames: alignedFrames, to: url)
     }
 
+    /// A song's 16-bit stereo mix, padded to the length of its stems.
+    static func writeSongMix(_ plan: PatternPreviewPlan, tempo: Int, reverbMix: Double, alignedFrames: Int, to url: URL) throws -> Result {
+        guard alignedFrames * 4 <= Encoding.pcm16.maximumDataBytes else { throw WAVExportError.tooLarge }
+        var mixer = PreviewMixer()
+        mixer.tempo = tempo
+        mixer.reverbMix = reverbMix
+        mixer.loopPattern = false
+        mixer.selectPattern(plan)
+        return try writePreview(&mixer, channels: 2, alignedFrames: alignedFrames, to: url)
+    }
+
     /// Even an entirely skipped pattern has a slot in a library export.
     /// Render a full, silent 16-step cycle for that slot without altering its data.
     public static func preparePattern(_ pattern: VolcaPattern, samples: [VolcaSample]) throws -> PatternPreviewPlan {
-        if pattern.activeSteps != 0 {
-            return try PatternPreviewPlan(pattern: pattern, samples: samples)
-        }
+        try PatternPreviewPlan(pattern: playablePattern(pattern), samples: samples)
+    }
+
+    static func playablePattern(_ pattern: VolcaPattern) throws -> VolcaPattern {
+        guard pattern.activeSteps == 0 else { return pattern }
         var silent = PatternEdit(pattern)
         silent.clearHits()
         for step in 0..<16 { try silent.setActiveStep(step, enabled: true) }
-        return try PatternPreviewPlan(pattern: silent.pattern(), samples: samples)
+        return try silent.pattern()
+    }
+
+    /// In pieces, so a silent stem of a long song needs little memory.
+    private static func writeSilence(_ bytes: Int, to file: FileHandle) throws {
+        let block = Data(repeating: 0, count: min(bytes, 1 << 20))
+        var remaining = bytes
+        while remaining > 0 {
+            try Task.checkCancellation()
+            try file.write(contentsOf: block.prefix(remaining))
+            remaining -= min(remaining, block.count)
+        }
     }
 
     private static func writePreview(_ mixer: inout PreviewMixer, channels: Int, encoding: Encoding = .pcm16,
@@ -141,8 +166,7 @@ public enum WAVExport {
             }
             let padding = max(0, alignedFrames * frameBytes - total)
             if padding > 0 {
-                try Task.checkCancellation()
-                try file.write(contentsOf: Data(repeating: 0, count: padding))
+                try writeSilence(padding, to: file)
                 total += padding
             }
             return total

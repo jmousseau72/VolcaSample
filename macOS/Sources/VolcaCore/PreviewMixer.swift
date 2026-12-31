@@ -3,6 +3,7 @@ import Foundation
 public enum PreviewTarget: Equatable, Sendable {
     case sample(Int)
     case pattern(Int)
+    case song
 }
 
 public enum PreviewState: Equatable, Sendable {
@@ -15,6 +16,8 @@ public struct PreviewPlayhead: Equatable, Sendable {
     public let elapsed: Double
     public let duration: Double
     public let step: Int?
+    /// Set while a song is selected and not stopped or fading out.
+    public internal(set) var songPosition: SongPosition?
     public var fraction: Double { duration > 0 ? min(1, elapsed / duration) : 0 }
 
     public static let idle = PreviewPlayhead(target: nil, state: .stopped, elapsed: 0, duration: 0, step: nil)
@@ -39,6 +42,10 @@ public struct PatternPreviewPlan: Sendable {
     public let activeSteps: [Int]
     fileprivate let hits: [[VoiceSettings?]]
     fileprivate let effects: [[PreviewPartEffects]]
+    /// Only for songs, where every array above holds one entry per step of the
+    /// whole song and `pattern` is the first section's.
+    fileprivate var song: SongTimeline?
+    fileprivate var startOrdinal = 0
 
     public init(pattern: VolcaPattern, samples: [VolcaSample]) throws {
         self.pattern = pattern
@@ -69,6 +76,27 @@ public struct PatternPreviewPlan: Sendable {
         effects = effectSteps
     }
 
+    /// Lay a song out as one long sequence, optionally starting at one of its sections.
+    public init(song: VolcaSong, patterns: [VolcaPattern], samples: [VolcaSample], startingAt section: UUID? = nil) throws {
+        let timeline = try SongTimeline(song, patterns: patterns)
+        var plans: [Int: PatternPreviewPlan] = [:]
+        var hits: [[VoiceSettings?]] = []
+        var effects: [[PreviewPartEffects]] = []
+        // Repeated patterns share their prepared steps, so a long song stays small.
+        for (start, end) in zip(timeline.sectionStarts, timeline.sectionStarts.dropFirst() + [timeline.steps.count]) {
+            let pattern = timeline.steps[start].pattern
+            let plan = try plans[pattern.id] ?? PatternPreviewPlan(pattern: pattern, samples: samples)
+            plans[pattern.id] = plan
+            for index in 0..<(end - start) {
+                hits.append(plan.hits[index % plan.hits.count])
+                effects.append(plan.effects[index % plan.effects.count])
+            }
+        }
+        self.init(pattern: timeline.steps[0].pattern, activeSteps: timeline.steps.map(\.position.step), hits: hits, effects: effects)
+        self.song = timeline
+        if let section, let index = song.sections.firstIndex(where: { $0.id == section }) { startOrdinal = timeline.sectionStarts[index] }
+    }
+
     private init(pattern: VolcaPattern, activeSteps: [Int], hits: [[VoiceSettings?]], effects: [[PreviewPartEffects]]) {
         self.pattern = pattern
         self.activeSteps = activeSteps
@@ -82,7 +110,9 @@ public struct PatternPreviewPlan: Sendable {
         let isolatedHits = hits.map { step in
             step.enumerated().map { index, settings in index == part ? settings : nil }
         }
-        return PatternPreviewPlan(pattern: pattern, activeSteps: activeSteps, hits: isolatedHits, effects: effects)
+        var isolated = PatternPreviewPlan(pattern: pattern, activeSteps: activeSteps, hits: isolatedHits, effects: effects)
+        isolated.song = song
+        return isolated
     }
 
     var hasHits: Bool { hits.contains { $0.contains { $0 != nil } } }
@@ -91,6 +121,12 @@ public struct PatternPreviewPlan: Sendable {
         zip(hits, effects).contains { step, settings in
             zip(step, settings).contains { hit, effect in hit != nil && effect.reverb }
         }
+    }
+
+    /// Whether any part that plays in a song also has reverb somewhere in it. A
+    /// sound can ring from a dry section into a wet one, so hits alone do not tell.
+    var canFeedReverb: Bool {
+        (0..<10).contains { part in hits.contains { $0[part] != nil } && effects.contains { $0[part].reverb } }
     }
 }
 
@@ -135,9 +171,11 @@ public struct PreviewMixer {
             let units = pattern.activeSteps.count * Self.stepUnits
             let scale = Double(bpm * Self.sampleRate)
             let ordinal = min(pattern.activeSteps.count - 1, patternPosition / Self.stepUnits)
+            let isAtStep = state != .stopped && tailFrames == 0
             return PreviewPlayhead(target: target, state: state,
                                    elapsed: Double(patternPosition) / scale, duration: Double(units) / scale,
-                                   step: state == .stopped || tailFrames > 0 ? nil : pattern.activeSteps[ordinal])
+                                   step: isAtStep ? pattern.activeSteps[ordinal] : nil,
+                                   songPosition: isAtStep ? pattern.song?.steps[ordinal].position : nil)
         }
         if let sample {
             return PreviewPlayhead(target: target, state: state,
@@ -157,7 +195,7 @@ public struct PreviewMixer {
 
     public mutating func selectPattern(_ plan: PatternPreviewPlan) {
         stop()
-        target = .pattern(plan.pattern.id)
+        target = plan.song == nil ? .pattern(plan.pattern.id) : .song
         pattern = plan
         sample = nil
     }
@@ -165,7 +203,7 @@ public struct PreviewMixer {
     /// Replace the playing sequence with an edited plan while retaining its musical
     /// position. Changed assignments and newly muted parts silence their current voices.
     public mutating func updatePattern(_ plan: PatternPreviewPlan) {
-        guard let previous = pattern, previous.pattern.id == plan.pattern.id else { return }
+        guard let previous = pattern, previous.song == nil, plan.song == nil, previous.pattern.id == plan.pattern.id else { return }
         guard state != .stopped else { selectPattern(plan); return }
         if tailFrames > 0 {
             pattern = plan
@@ -189,6 +227,33 @@ public struct PreviewMixer {
         }
     }
 
+    /// Replace the playing song with an edited one, staying at the same step of
+    /// the same section. If that section is gone, continue at the one that took its place.
+    public mutating func updateSong(_ plan: PatternPreviewPlan) {
+        guard let previous = pattern, let old = previous.song, let new = plan.song else { return }
+        guard state != .stopped else { selectPattern(plan); return }
+        if tailFrames > 0 {
+            pattern = plan
+            patternPosition = plan.activeSteps.count * Self.stepUnits
+            return
+        }
+        let oldOrdinal = min(old.steps.count - 1, patternPosition / Self.stepUnits)
+        let position = old.steps[oldOrdinal].position
+        let section = old.sectionStarts.lastIndex { $0 <= oldOrdinal } ?? 0
+        let isSame = { (step: SongTimeline.Step) in step.position.sectionID == position.sectionID && step.position.step == position.step }
+        let same = new.steps.firstIndex { isSame($0) && $0.position.pass == position.pass } ?? new.steps.lastIndex(where: isSame)
+        let next = same ?? new.sectionStarts[min(section, new.sectionStarts.count - 1)]
+        let phase = same == nil ? 0 : patternPosition % Self.stepUnits
+        pattern = plan
+        patternPosition = next * Self.stepUnits + phase
+        // A step that has already sounded does not sound again.
+        lastOrdinal = same != nil && lastOrdinal >= 0 ? next : -1
+        for (index, tracks) in zip(old.steps[oldOrdinal].pattern.tracks, new.steps[next].pattern.tracks).enumerated() {
+            voices[index].updateEffects(plan.effects[next][index])
+            if !tracks.1.enabled || tracks.0.sampleIndex != tracks.1.sampleIndex { voices[index].silence() }
+        }
+    }
+
     @discardableResult
     public mutating func play() -> Bool {
         guard target != nil else { return false }
@@ -208,7 +273,7 @@ public struct PreviewMixer {
 
     private mutating func rewind() {
         samplePosition = 0
-        patternPosition = 0
+        patternPosition = (pattern?.startOrdinal ?? 0) * Self.stepUnits
         lastOrdinal = -1
         for part in voices.indices { voices[part].silence() }
         reverb.reset()
@@ -231,7 +296,9 @@ public struct PreviewMixer {
             let ordinal = patternPosition / Self.stepUnits
             if ordinal != lastOrdinal {
                 lastOrdinal = ordinal
+                let cuts = pattern.song?.cuts[ordinal] ?? 0
                 for part in voices.indices {
+                    if cuts & (1 << UInt16(part)) != 0 { voices[part].silence() }
                     voices[part].updateEffects(pattern.effects[ordinal][part])
                     if let settings = pattern.hits[ordinal][part] {
                         voices[part].start(settings, tempo: bpm)

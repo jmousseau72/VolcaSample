@@ -6,11 +6,12 @@ struct LibraryWorkspace: View {
     @ObservedObject var connection: MIDIConnection
     @ObservedObject var player: AudioPreviewPlayer
     @ObservedObject var workspace: WorkspaceState
+    @ObservedObject var song: SongDocument
 
     var body: some View {
         VStack(spacing: 0) {
             TopBar(connection: connection, workspace: workspace)
-            StatusLane(connection: connection, player: player, workspace: workspace)
+            StatusLane(connection: connection, player: player, workspace: workspace, song: song)
             screen.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .themeGround()
@@ -26,7 +27,8 @@ struct LibraryWorkspace: View {
         }
         .onChange(of: connection.library?.readAt) { _, _ in
             player.stop()
-            if connection.requiresDeviceComparison { workspace.section = .samples }
+            song.checkPatternNames(in: connection.library)
+            if connection.requiresDeviceComparison, workspace.section != .song { workspace.section = .samples }
         }
         .onChange(of: connection.fileOperation != nil) { _, busy in
             if busy && !connection.isExportingFiles { player.stop() }
@@ -34,6 +36,9 @@ struct LibraryWorkspace: View {
         .alert("Library file", isPresented: Binding(get: { connection.fileError != nil }, set: { if !$0 { connection.clearFileError() } })) {
             Button("OK", role: .cancel, action: connection.clearFileError)
         } message: { Text(connection.fileError ?? "") }
+        .alert("Song file", isPresented: Binding(get: { song.error != nil }, set: { if !$0 { song.error = nil } })) {
+            Button("OK", role: .cancel) { song.error = nil }
+        } message: { Text(song.error ?? "") }
         .alert(workspace.section == .patterns ? "Send staged patterns to Volca?" : "Send staged samples to Volca?", isPresented: $workspace.confirmsSend) {
             Button("Cancel", role: .cancel) {}
             if workspace.section == .patterns {
@@ -54,6 +59,9 @@ struct LibraryWorkspace: View {
             else { emptyLibrary }
         case .patterns:
             if connection.library != nil { PatternLibraryView(connection: connection, player: player, workspace: workspace) }
+            else { emptyLibrary }
+        case .song:
+            if connection.library != nil { SongView(connection: connection, player: player, workspace: workspace, document: song) }
             else { emptyLibrary }
         }
     }

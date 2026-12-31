@@ -7,6 +7,7 @@ struct StatusLane: View {
     @ObservedObject var connection: MIDIConnection
     @ObservedObject var player: AudioPreviewPlayer
     @ObservedObject var workspace: WorkspaceState
+    @ObservedObject var song: SongDocument
     @State private var dismissedTransferMessage: String?
     @State private var confirmsDiscardingSamples = false
     @State private var confirmsDiscardingPatterns = false
@@ -80,6 +81,9 @@ struct StatusLane: View {
         }
         if workspace.conversionStatus == nil, let summary = workspace.importSummary {
             lane(summary) { button("Dismiss") { workspace.importSummary = nil } }
+        }
+        if workspace.section == .song, let notice = song.notice {
+            lane(notice) { button("Dismiss") { song.notice = nil } }
         }
         if connection.transferProgress == nil, !connection.isTransmittingSysEx,
            let message = connection.transferMessage, message != dismissedTransferMessage {

@@ -2,7 +2,7 @@
 
 ## Native macOS validation
 
-The macOS 0.1.0 development build passed all 67 Swift tests on Apple Silicon using Xcode's macOS SDK. The [Swift test suite](../macOS/Tests/VolcaCoreTests/) can run with no hardware connected. Use `swift test --package-path macOS` with the full Xcode toolchain.
+The macOS 0.1.0 development build passed all 77 Swift tests on Apple Silicon using Xcode's macOS SDK. The [Swift test suite](../macOS/Tests/VolcaCoreTests/) can run with no hardware connected. Use `swift test --package-path macOS` with the full Xcode toolchain.
 
 | Area | Automated coverage |
 | --- | --- |
@@ -12,6 +12,7 @@ The macOS 0.1.0 development build passed all 67 Swift tests on Apple Silicon usi
 | Samples and previews | Native PCM preservation, format conversion, trim, normalization, sample playback and pattern rendering with envelopes, hi-cut, motion, delay and reverb. |
 | Pattern creation and editing | Blank defaults, available sample assignments, reserved byte preservation, hits, active steps, flags, parameters and SysEx round trips. |
 | DAW interchange | WAV source and preview formats, time-aligned stems and batch cancellation, standard MIDI files, lane mapping, quantization, sub-step timing, multi-pattern imports and simulated uploads. |
+| Songs | Section order and repeats, sounds across joins, skipped patterns, song files, mix and stem lengths, stems summing to the mix, MIDI markers and part files, and cancellation. |
 
 Physical USB tests on a Volca Sample 2 confirmed:
 
@@ -24,14 +25,17 @@ Local application checks also produced 167 batch WAV files (151 samples and 16 p
 
 ### Interface
 
-The 67 tests cover the core library, not the screens. The interface was checked separately on one Mac, with simulated clicks and typing in test windows and by looking at the running app:
+The 77 tests cover the core library, not the screens. The interface was checked separately on one Mac, with simulated clicks and typing in test windows and by looking at the running app:
 
 - Every screen and sheet was rendered in Light, Dark and Onyx, with each dot color on Patterns, Samples, the edit sheet and Import MIDI.
 - Thirty-six switches between the four appearances each repainted in under a tenth of a second.
 - With the audio output open, playback started 13 to 39 ms after a click on a sample. The first preview after a break takes about a tenth of a second longer. These times are measured in the app, not at the speakers.
 - The scrollbar on Samples stays clear of the times at the default and minimum window sizes.
+- Song was used in the running app, in Dark and Light and at the default and minimum widths: adding, selecting, repeating, dragging, renaming, undoing, playing, saving, opening, and the question about unsaved changes on quit.
+- A 38-second song using a real library was exported with the code behind the four Export Song commands. The mix and all ten stems had the same length, and the MIDI file had ten part tracks and a marker for each of its five sections.
+- The help guide was opened from the Help menu, read and searched.
 
-Not run with the redesigned interface: Send and Compare with a connected Volca, Replace, and dropping audio files onto Samples. Manual accessibility testing has not been done.
+The save panels of the Export Song commands were not confirmed by hand, and the exported songs were not opened in a DAW. Not run with the redesigned interface: Send and Compare with a connected Volca, Replace, and dropping audio files onto Samples. Manual accessibility testing has not been done.
 
 ## Original Windows and web validation
 

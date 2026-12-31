@@ -11,6 +11,7 @@ The Mac application targets macOS 14 and later, with System, Light, Dark and Ony
 - Import WAV, AIFF, FLAC, MP3 and M4A/AAC audio through the native converter to 31,250 Hz, mono, 16-bit PCM. Trim, rename, normalize, reverse and adjust samples before sending them.
 - Create a new pattern from scratch, assign samples to ten parts, edit up to 16 steps and part parameters, and undo or redo individual pattern edits.
 - Import DAW MIDI format 0 or 1 files with sampler-track or drum-note mapping, quantization or sub-step timing, and conversion across multiple 16-step patterns.
+- Chain patterns into complete songs with repeats and their own tempo, play them, and save them as `.vdsong` files. Export a song as a mix or ten part stems, in both WAV and MIDI.
 - Save and reopen complete `.vlcspllib` libraries locally. Compare a saved library with the hardware, stage changes and send samples or patterns with full readback verification.
 - Export samples, complete pattern WAV mixes, ten time-aligned WAV stems per pattern, and editable MIDI patterns and parts. Batch exports cover the entire library.
 
@@ -43,11 +44,14 @@ The build script creates a locally ad-hoc-signed application bundle. See [macOS 
 2. Select **Receive** (Command+D) to retrieve the library. After the audio download completes, use **File → Save Library As…** (Shift+Command+S) to keep a backup. You can also open an existing `.vlcspllib` file without hardware to work locally.
 3. In **Samples**, import, edit and audition audio. In **Patterns**, choose **File → New Pattern…** to start a blank sequence, or **File → Import MIDI…** to convert a DAW file. Edit the step grid and sample parameters, then play the preview.
 4. If the working library was opened from disk, select **Compare** before sending. Select **Send** in **Samples** or **Patterns**, review the listed slots and confirm. Each changed item is read back and compared with the intended data.
-5. Use the export commands in the **File** menu to render your work into WAV or MIDI files for a DAW.
+5. In **Song**, choose patterns to add them one after another, set their repeats, and play the result.
+6. Use the export commands in the **File** menu to render your work into WAV or MIDI files for a DAW.
+
+The complete guide is in the app, under **Help → VolcaDesk Help** (Command+?).
 
 ### Validation
 
-The Mac test suite passes 67 automated tests. Physical Volca Sample 2 checks verified complete reads of 150 and 151 occupied samples, conversion and sample uploads, library round trips, and exact pattern upload/readback for edited, MIDI-imported and newly created sequences. Temporary diagnostic writes were restored and independently checked against their original device data. See [testing and hardware results](docs/TESTING.md#native-macos-validation).
+The Mac test suite passes 77 automated tests. Physical Volca Sample 2 checks verified complete reads of 150 and 151 occupied samples, conversion and sample uploads, library round trips, and exact pattern upload/readback for edited, MIDI-imported and newly created sequences. Temporary diagnostic writes were restored and independently checked against their original device data. See [testing and hardware results](docs/TESTING.md#native-macos-validation).
 
 ## Original Windows and Web editions
 

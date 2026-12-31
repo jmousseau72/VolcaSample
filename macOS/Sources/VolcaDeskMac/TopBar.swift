@@ -14,9 +14,11 @@ struct TopBar: View {
                 let isCurrent = workspace.section == item
                 Button { workspace.section = item } label: {
                     HStack(spacing: Theme.Space.x8) {
-                        Image(systemName: item.symbol)
-                            .font(.system(size: Theme.Layout.sectionIcon))
-                            .accessibilityHidden(true)
+                        Group {
+                            if let symbol = item.symbol { Image(systemName: symbol).font(.system(size: Theme.Layout.sectionIcon)) }
+                            else { DeviceIcon() }
+                        }
+                        .accessibilityHidden(true)
                         Text(item.rawValue)
                     }
                 }
@@ -60,7 +62,7 @@ struct TopBar: View {
         switch workspace.section {
         case .samples: connection.canTransfer && !workspace.isConverting
         case .patterns: connection.canTransferPatterns
-        case .device: false
+        case .song, .device: false
         }
     }
 
@@ -80,7 +82,7 @@ struct TopBar: View {
 
     private var sendHelp: String {
         if connection.ports == nil { return "Connect the Volca to send changes" }
-        if workspace.section == .device { return "Open Samples or Patterns to send changes" }
+        if workspace.section == .device || workspace.section == .song { return "Open Samples or Patterns to send changes" }
         if connection.requiresDeviceComparison { return "Compare this library with the Volca before sending" }
         if !canSend { return workspace.section == .samples ? "There are no sample changes to send" : "There are no pattern changes to send" }
         return workspace.section == .samples ? "Send the changed samples to the Volca" : "Send the changed patterns to the Volca"
