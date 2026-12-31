@@ -146,6 +146,13 @@ final class SongDocument: ObservableObject {
         if id == selection { select(index) }
     }
 
+    /// Empties the song. Its name and tempo stay.
+    func removeAll() {
+        edit { $0.sections = [] }
+        selection = nil
+        isAppending = true
+    }
+
     func moveSelection(by change: Int) {
         guard let selection, let index = selectedIndex else { return }
         move(selection, to: index + change)

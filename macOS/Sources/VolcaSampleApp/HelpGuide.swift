@@ -178,7 +178,8 @@ struct HelpTopic: Identifiable {
                 Entry("Type numbers", "Numbers work like the pads. Press 2 to 9 for that pattern. For the others type two digits, such as 01 or 12. 1 and Return also chooses pattern 1. A song can be typed in like a phone number."),
                 Entry("Repeats", "Use − and + on the left, or the same keys, to play a section up to 64 times in a row."),
                 Entry("Reorder", "Drag a section onto another to put it there. ⌥← and ⌥→ move the selected one."),
-                Entry("Duplicate, Remove", "Act on the selected section. Delete also removes it."),
+                Entry("Duplicate, Remove Pat", "Act on the selected section. Delete also removes it. The pattern itself stays in the library."),
+                Entry("Remove All", "Removes every section. The song keeps its name and tempo, and Undo brings the sections back."),
                 Entry("While it plays", "Click a section and playback moves there. Edits, and pads if you picked a section, then follow the section that is playing. Pause first if you need time. Click the + to add to the end as the song plays."),
                 Entry("Undo", "⌘Z and ⇧⌘Z step through every change to the song."),
             ]),
@@ -198,7 +199,7 @@ struct HelpTopic: Identifiable {
                 Entry("Silence", "Use an empty pattern for a rest. A pattern with every step skipped counts as 16 silent steps."),
             ]),
             Group("Name", [
-                Entry("Type a name", "Click the big name and type up to 48 characters. Return keeps it and Esc puts the old one back. Rename does the same."),
+                Entry("Type a name", "Click the big name and type up to 48 characters. Return keeps it and Esc puts the old one back."),
                 Entry("Random name", "New songs get one. The dice beside Song picks another, and Undo brings the last one back."),
                 Entry("Where it is used", "The name is suggested for the song file and used in the names of exported files."),
             ]),

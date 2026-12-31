@@ -91,14 +91,17 @@ struct SongView: View {
                 .accessibilityAddTraits(.isToggle)
         }
         .padding(.top, Theme.Space.x16)
-        HStack(spacing: Theme.Space.x16) {
-            Button("Rename") { document.nameDraft = song.name }
+        HStack(spacing: Theme.Space.x8) {
             Button("Duplicate", action: document.duplicateSelection)
                 .disabled(document.selectedIndex == nil || !document.canAdd)
                 .help("Repeat the selected section after itself")
-            Button("Remove", action: document.removeSelection)
+            Button("Remove Pat", action: document.removeSelection)
                 .disabled(document.selectedIndex == nil)
                 .help("Remove the selected section from the song")
+                .accessibilityLabel("Remove pattern")
+            Button("Remove All", action: document.removeAll)
+                .disabled(song.sections.isEmpty)
+                .help("Remove every section from the song. Undo brings them back.")
         }
         .buttonStyle(TextButtonStyle())
         .padding(.top, Theme.Space.x12)
