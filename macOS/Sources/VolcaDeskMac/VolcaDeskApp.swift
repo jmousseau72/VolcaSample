@@ -6,6 +6,11 @@ import VolcaCore
 private final class VolcaDeskApplicationDelegate: NSObject, NSApplicationDelegate {
     weak var connection: MIDIConnection?
 
+    /// Before the first window, so it never flashes in the wrong appearance.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.string(forKey: "appearance").flatMap(Appearance.init)?.apply()
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let connection, !connection.canQuitImmediately else { return .terminateNow }
         Task { @MainActor in

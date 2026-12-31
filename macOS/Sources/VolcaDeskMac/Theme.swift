@@ -236,11 +236,13 @@ enum Appearance: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    fileprivate var scheme: ColorScheme? {
-        switch self {
+    /// Sets the whole app's appearance. SwiftUI's preferredColorScheme does not
+    /// go back to the system's once a window has been forced to another.
+    @MainActor func apply() {
+        NSApplication.shared.appearance = switch self {
         case .system: nil
-        case .light: .light
-        case .dark, .onyx: .dark
+        case .light: NSAppearance(named: .aqua)
+        case .dark, .onyx: NSAppearance(named: .darkAqua)
         }
     }
 }
@@ -291,7 +293,7 @@ extension EnvironmentValues {
 extension View {
     /// Applies the chosen appearance and dot color to a window and everything it opens.
     func themeAppearance(_ appearance: Appearance, dotColor: DotColor) -> some View {
-        preferredColorScheme(appearance.scheme)
+        onChange(of: appearance, initial: true) { appearance.apply() }
             .environment(\.isOnyx, appearance == .onyx)
             .environment(\.dotColor, dotColor)
     }
