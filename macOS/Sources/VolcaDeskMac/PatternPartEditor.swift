@@ -10,8 +10,6 @@ struct PatternPartEditor: View {
     @State private var search = ""
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
 
     init(pattern: VolcaPattern, part: Int, samples: [VolcaSample], apply: @escaping (VolcaPattern) throws -> Void) {
         self.pattern = pattern
@@ -21,7 +19,6 @@ struct PatternPartEditor: View {
         _draft = State(initialValue: PatternEdit(pattern))
     }
 
-    private var palette: FacettePalette { .of(contrast == .increased ? .contrast : scheme == .dark ? .dark : .light) }
     private var matchingSamples: [VolcaSample] {
         samples.filter { sample in
             search.isEmpty || sample.id == draft.sampleSlot(part: part) || sample.name.localizedCaseInsensitiveContains(search) || String(format: "%03d", sample.id).contains(search)
@@ -29,18 +26,18 @@ struct PatternPartEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s4) {
+        VStack(alignment: .leading, spacing: Theme.Space.x16) {
             HStack {
-                VStack(alignment: .leading, spacing: Facette.Space.s1) {
-                    Text(String(format: "Edit part %02d", part + 1)).facetteType(Facette.Style.title)
+                VStack(alignment: .leading, spacing: Theme.Space.x4) {
+                    Text(String(format: "Edit part %02d", part + 1)).themeText(Theme.Text.titleSmall)
                     Text(String(format: "Pattern %02d · %@", pattern.id + 1, pattern.displayName))
-                        .facetteType(Facette.Style.body).foregroundStyle(Color(nsColor: palette.inkMuted))
+                        .themeText(Theme.Text.body).foregroundStyle(Theme.muted)
                 }
                 Spacer()
             }
-            VStack(alignment: .leading, spacing: Facette.Space.s3) {
-                Text("Sample assignment").facetteType(Facette.Style.heading)
-                HStack(spacing: Facette.Space.s2) {
+            VStack(alignment: .leading, spacing: Theme.Space.x12) {
+                Text("Sample assignment").themeText(Theme.Text.bodyStrong)
+                HStack(spacing: Theme.Space.x8) {
                     TextField("Find sample or slot", text: $search).textFieldStyle(.roundedBorder).frame(width: 190)
                     Picker("Sample", selection: Binding(get: { draft.sampleSlot(part: part) }, set: { slot in update { try $0.setSample(part: part, slot: slot) } })) {
                         ForEach(matchingSamples) { sample in
@@ -51,7 +48,7 @@ struct PatternPartEditor: View {
                     .accessibilityLabel("Assigned sample")
                     .frame(maxWidth: .infinity)
                 }
-                HStack(spacing: Facette.Space.s3) {
+                HStack(spacing: Theme.Space.x12) {
                     Toggle("Mute", isOn: Binding(get: { !draft.flag(.enabled, part: part) }, set: { muted in update { try $0.setFlag(.enabled, part: part, enabled: !muted) } }))
                     ForEach([PatternPartFlag.loop, .reverse, .motion, .reverb]) { flag in
                         Toggle(flag.title, isOn: Binding(get: { draft.flag(flag, part: part) }, set: { on in update { try $0.setFlag(flag, part: part, enabled: on) } }))
@@ -61,27 +58,27 @@ struct PatternPartEditor: View {
                 .toggleStyle(.checkbox)
                 if draft.flag(.motion, part: part) {
                     Text("Recorded motion can override the base values. Existing motion data is preserved.")
-                        .facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.inkMuted))
+                        .themeText(Theme.Text.small).foregroundStyle(Theme.muted)
                 }
             }
-            .padding(Facette.Space.s3)
-            .background(Color(nsColor: palette.surface), in: RoundedRectangle(cornerRadius: Facette.Radius.md))
+            .padding(Theme.Space.x12)
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
 
-            VStack(alignment: .leading, spacing: Facette.Space.s3) {
+            VStack(alignment: .leading, spacing: Theme.Space.x12) {
                 HStack {
-                    Text("Part parameters").facetteType(Facette.Style.heading)
+                    Text("Part parameters").themeText(Theme.Text.bodyStrong)
                     Spacer()
                     Picker("Speed mode", selection: Binding(get: { draft.speedMode(part: part) }, set: { mode in update { try $0.setSpeedMode(mode, part: part) } })) {
                         ForEach(PatternSpeedMode.allCases) { mode in Text(mode.rawValue).tag(mode) }
                     }
-                    .pickerStyle(.segmented).frame(width: 240)
+                    .pickerStyle(.segmented).fixedSize()
                 }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: Facette.Space.s4), GridItem(.flexible())], spacing: Facette.Space.s3) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Space.x16), GridItem(.flexible())], spacing: Theme.Space.x12) {
                     ForEach(PatternParameter.allCases) { parameter in parameterControl(parameter) }
                 }
             }
-            .padding(Facette.Space.s3)
-            .background(Color(nsColor: palette.surface), in: RoundedRectangle(cornerRadius: Facette.Radius.md))
+            .padding(Theme.Space.x12)
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
             HStack {
                 Button("Reset Draft") { draft = PatternEdit(pattern); search = "" }
                 Spacer()
@@ -90,14 +87,12 @@ struct PatternPartEditor: View {
                     do { try apply(draft.pattern()); dismiss() }
                     catch { self.error = error.localizedDescription }
                 }
-                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                .buttonStyle(.filled).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(Facette.Space.s5)
+        .padding(Theme.Space.x24)
         .frame(width: 680)
-        .background(Color(nsColor: palette.ground))
-        .foregroundStyle(Color(nsColor: palette.ink))
-        .tint(Color(nsColor: palette.signalText))
+        .themeGround()
         .alert("Part edit failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) { error = nil }
         } message: { Text(error ?? "") }
@@ -111,11 +106,11 @@ struct PatternPartEditor: View {
         let range = draft.parameterRange(parameter, part: part)
         let current = draft.parameter(parameter, part: part)
         let title = parameter == .speed && draft.speedMode(part: part) == .chromatic ? "Pitch / semitones" : parameter.title
-        return VStack(alignment: .leading, spacing: Facette.Space.s1) {
+        return VStack(alignment: .leading, spacing: Theme.Space.x4) {
             HStack {
-                Text(title).facetteType(Facette.Style.label)
+                Text(title).themeText(Theme.Text.bodyStrong)
                 Spacer()
-                Text("\(current)").facetteType(Facette.Style.readout).monospacedDigit()
+                Text("\(current)").themeText(Theme.Text.readout).monospacedDigit()
             }
             Slider(value: Binding(get: { Double(max(range.lowerBound, min(range.upperBound, draft.parameter(parameter, part: part)))) },
                                   set: { value in update { try $0.setParameter(parameter, part: part, value: Int(value.rounded())) } }),
@@ -131,8 +126,6 @@ struct PatternNameEditor: View {
     @State private var name: String
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
 
     init(pattern: VolcaPattern, apply: @escaping (String) throws -> Void) {
         self.pattern = pattern
@@ -140,15 +133,13 @@ struct PatternNameEditor: View {
         _name = State(initialValue: pattern.name)
     }
 
-    private var palette: FacettePalette { .of(contrast == .increased ? .contrast : scheme == .dark ? .dark : .light) }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s4) {
-            Text(String(format: "Rename pattern %02d", pattern.id + 1)).facetteType(Facette.Style.title)
+        VStack(alignment: .leading, spacing: Theme.Space.x16) {
+            Text(String(format: "Rename pattern %02d", pattern.id + 1)).themeText(Theme.Text.titleSmall)
             HStack {
                 TextField("Pattern name", text: $name)
-                Text("\(name.utf8.count)/32").facetteType(Facette.Style.readout)
-                    .foregroundStyle(Color(nsColor: name.utf8.count > 32 ? palette.caution : palette.inkMuted))
+                Text("\(name.utf8.count)/32").themeText(Theme.Text.readout)
+                    .foregroundStyle(name.utf8.count > 32 ? Theme.ink : Theme.muted)
             }
             HStack {
                 Spacer()
@@ -156,14 +147,12 @@ struct PatternNameEditor: View {
                 Button("Apply Name") {
                     do { try apply(name); dismiss() }
                     catch { self.error = error.localizedDescription }
-                }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                }.buttonStyle(.filled).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(Facette.Space.s5)
+        .padding(Theme.Space.x24)
         .frame(width: 420)
-        .background(Color(nsColor: palette.ground))
-        .foregroundStyle(Color(nsColor: palette.ink))
-        .tint(Color(nsColor: palette.signalText))
+        .themeGround()
         .alert("Pattern rename failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) { error = nil }
         } message: { Text(error ?? "") }

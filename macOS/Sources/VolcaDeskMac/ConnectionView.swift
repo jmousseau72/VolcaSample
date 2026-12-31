@@ -3,18 +3,6 @@ import VolcaCore
 
 struct ConnectionView: View {
     @ObservedObject var connection: MIDIConnection
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    private var palette: FacettePalette {
-        .of(contrast == .increased ? .contrast : scheme == .dark ? .dark : .light)
-    }
-
-    private var ink: Color { Color(nsColor: palette.ink) }
-    private var muted: Color { Color(nsColor: palette.inkMuted) }
-    private var ground: Color { Color(nsColor: palette.ground) }
-    private var surface: Color { Color(nsColor: palette.surface) }
-    private var rule: Color { Color(nsColor: palette.rule) }
 
     private var stateLabel: String {
         switch connection.state {
@@ -52,86 +40,83 @@ struct ConnectionView: View {
 
     private var statusColor: Color {
         switch connection.state {
-        case .connected: Color(nsColor: palette.positive)
-        case .checking: Color(nsColor: palette.signalText)
-        case .failed, .incomplete, .ambiguous: Color(nsColor: palette.caution)
-        default: muted
+        case .connected: Theme.ink
+        case .checking: Theme.ink
+        case .failed, .incomplete, .ambiguous: Theme.ink
+        default: Theme.muted
         }
     }
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: Facette.Space.s5) {
+                VStack(alignment: .leading, spacing: Theme.Space.x24) {
                     header
                     connectionPanel
                     activityPanel
                 }
                 .frame(maxWidth: 820)
-                .padding(Facette.Space.s5)
+                .padding(Theme.Space.x24)
                 .frame(maxWidth: .infinity)
             }
             statusBar
         }
-        .background(ground)
-        .foregroundStyle(ink)
-        .tint(Color(nsColor: palette.signalText))
-
+        .themeGround()
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s1) {
+        VStack(alignment: .leading, spacing: Theme.Space.x4) {
             Text("MIDI connection")
-                .facetteType(Facette.Style.title)
+                .themeText(Theme.Text.titleSmall)
             Text("KORG Volca Sample 2")
-                .facetteType(Facette.Style.body)
-                .foregroundStyle(muted)
+                .themeText(Theme.Text.body)
+                .foregroundStyle(Theme.muted)
         }
     }
 
     private var connectionPanel: some View {
         panel {
-            HStack(alignment: .top, spacing: Facette.Space.s3) {
+            HStack(alignment: .top, spacing: Theme.Space.x12) {
                 Image(systemName: "cable.connector")
-                    .font(.system(size: Facette.Size.iconXl, weight: .medium))
-                    .frame(width: Facette.Size.targetMin, height: Facette.Size.targetMin)
-                    .foregroundStyle(ink)
-                    .background(Color(nsColor: palette.well), in: RoundedRectangle(cornerRadius: Facette.Radius.sm))
-                VStack(alignment: .leading, spacing: Facette.Space.s1) {
+                    .font(Theme.Text.titleSmall.font)
+                    .frame(width: Theme.Size.target, height: Theme.Size.target)
+                    .foregroundStyle(Theme.ink)
+                    .background(Theme.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+                VStack(alignment: .leading, spacing: Theme.Space.x4) {
                     Text("USB MIDI")
-                        .facetteType(Facette.Style.heading)
+                        .themeText(Theme.Text.bodyStrong)
                     Text(stateDetail)
-                        .facetteType(Facette.Style.body)
-                        .foregroundStyle(muted)
+                        .themeText(Theme.Text.body)
+                        .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: Facette.Space.s2)
-                HStack(spacing: Facette.Space.s1_5) {
+                Spacer(minLength: Theme.Space.x8)
+                HStack(spacing: Theme.Space.x8) {
                     if connection.state == .checking {
                         ProgressView().controlSize(.small)
                     } else {
                         Image(systemName: stateIcon)
                     }
-                    Text(stateLabel).facetteType(Facette.Style.label)
+                    Text(stateLabel).themeText(Theme.Text.bodyStrong)
                 }
                 .foregroundStyle(statusColor)
-                .padding(.top, Facette.Space.s1)
+                .padding(.top, Theme.Space.x4)
             }
-            Rectangle().fill(rule).frame(height: Facette.Stroke.hairline)
-            VStack(spacing: Facette.Space.s3) {
+            Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule)
+            VStack(spacing: Theme.Space.x12) {
                 readout("MIDI input", value: connection.ports?.input.name ?? "—", icon: "arrow.down.left")
                 readout("MIDI output", value: connection.ports?.output.name ?? "—", icon: "arrow.up.right")
                 readout("MIDI channel", value: channel, icon: "number")
             }
-            Rectangle().fill(rule).frame(height: Facette.Stroke.hairline)
+            Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule)
             HStack {
                 Label("Verified sample transfers", systemImage: "checkmark.shield")
-                    .facetteType(Facette.Style.caption)
-                    .foregroundStyle(muted)
+                    .themeText(Theme.Text.small)
+                    .foregroundStyle(Theme.muted)
                 Spacer()
                 Button("Check Connection", action: connection.checkConnection)
                     .disabled(!connection.canCheck)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.filled)
                     .keyboardShortcut(.return, modifiers: [])
             }
         }
@@ -143,16 +128,16 @@ struct ConnectionView: View {
     }
 
     private func readout(_ label: String, value: String, icon: String) -> some View {
-        HStack(spacing: Facette.Space.s2) {
+        HStack(spacing: Theme.Space.x8) {
             Image(systemName: icon)
-                .foregroundStyle(muted)
-                .frame(width: Facette.Size.iconM)
+                .foregroundStyle(Theme.muted)
+                .frame(width: Theme.Size.icon)
             Text(label)
-                .facetteType(Facette.Style.label)
-                .foregroundStyle(muted)
+                .themeText(Theme.Text.bodyStrong)
+                .foregroundStyle(Theme.muted)
             Spacer()
             Text(value)
-                .facetteType(Facette.Style.readout)
+                .themeText(Theme.Text.readout)
                 .lineLimit(1)
                 .help(value)
         }
@@ -163,67 +148,67 @@ struct ConnectionView: View {
         panel {
             HStack {
                 Text("MIDI activity")
-                    .facetteType(Facette.Style.heading)
+                    .themeText(Theme.Text.bodyStrong)
                 Spacer()
                 Text("\(connection.endpoints.count) ports available")
-                    .facetteType(Facette.Style.caption)
-                    .foregroundStyle(muted)
+                    .themeText(Theme.Text.small)
+                    .foregroundStyle(Theme.muted)
             }
-            VStack(alignment: .leading, spacing: Facette.Space.s2) {
+            VStack(alignment: .leading, spacing: Theme.Space.x8) {
                 ForEach(connection.activity.suffix(6).reversed()) { entry in
-                    HStack(alignment: .firstTextBaseline, spacing: Facette.Space.s3) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.x12) {
                         Text(entry.date, format: .dateTime.hour().minute().second())
-                            .facetteType(Facette.Style.readout)
-                            .foregroundStyle(muted)
+                            .themeText(Theme.Text.readout)
+                            .foregroundStyle(Theme.muted)
                         Text(entry.message)
-                            .facetteType(Facette.Style.body)
+                            .themeText(Theme.Text.body)
                             .textSelection(.enabled)
                         Spacer(minLength: 0)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Facette.Space.s3)
-            .background(Color(nsColor: palette.well), in: RoundedRectangle(cornerRadius: Facette.Radius.sm))
+            .padding(Theme.Space.x12)
+            .background(Theme.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
 
             if !connection.endpoints.isEmpty {
                 DisclosureGroup("Available MIDI ports") {
-                    VStack(spacing: Facette.Space.s2) {
+                    VStack(spacing: Theme.Space.x8) {
                         ForEach(connection.endpoints) { port in
                             readout(port.direction.rawValue, value: port.name, icon: port.direction == .input ? "arrow.down.left" : "arrow.up.right")
                         }
                     }
-                    .padding(.top, Facette.Space.s3)
+                    .padding(.top, Theme.Space.x12)
                 }
-                .facetteType(Facette.Style.label)
+                .themeText(Theme.Text.bodyStrong)
             }
         }
     }
 
     private var statusBar: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(rule).frame(height: Facette.Stroke.hairline)
-            HStack(spacing: Facette.Space.s2) {
+            Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule)
+            HStack(spacing: Theme.Space.x8) {
                 Image(systemName: stateIcon).foregroundStyle(statusColor)
-                Text(stateLabel).facetteType(Facette.Style.caption)
+                Text(stateLabel).themeText(Theme.Text.small)
                 Spacer()
                 Text("CoreMIDI  ·  SysEx")
-                    .facetteType(Facette.Style.readout)
-                    .foregroundStyle(muted)
+                    .themeText(Theme.Text.readout)
+                    .foregroundStyle(Theme.muted)
             }
-            .padding(.horizontal, Facette.Space.s4)
-            .padding(.vertical, Facette.Space.s2)
+            .padding(.horizontal, Theme.Space.x16)
+            .padding(.vertical, Theme.Space.x8)
         }
-        .background(surface)
+        .background(Theme.fill)
     }
 
     private func panel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(spacing: 0) {
-            Rectangle().fill(Color(nsColor: palette.edge)).frame(height: Facette.Stroke.rule)
-            VStack(alignment: .leading, spacing: Facette.Space.s4, content: content)
-                .padding(Facette.Space.s4)
+            Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule)
+            VStack(alignment: .leading, spacing: Theme.Space.x16, content: content)
+                .padding(Theme.Space.x16)
         }
-        .background(surface)
-        .clipShape(RoundedRectangle(cornerRadius: Facette.Radius.md))
+        .background(Theme.fill)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.pad))
     }
 }

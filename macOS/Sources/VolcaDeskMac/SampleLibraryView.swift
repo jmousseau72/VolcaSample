@@ -20,9 +20,6 @@ struct SampleLibraryView: View {
     @State private var confirmSend = false
     @State private var confirmDiscard = false
     @State private var error: String?
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    private var palette: FacettePalette { .of(contrast == .increased ? .contrast : scheme == .dark ? .dark : .light) }
     private var visible: [VolcaSample] {
         library.samples.filter { sample in
             (showEmpty || !sample.isEmpty || connection.pendingSamples.contains(sample.id) || connection.isUnsavedSample(sample)) && (search.isEmpty || sample.name.localizedCaseInsensitiveContains(search) || String(format: "%03d", sample.id).contains(search))
@@ -32,12 +29,12 @@ struct SampleLibraryView: View {
     private var converting: Bool { conversionStatus != nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s4) {
+        VStack(alignment: .leading, spacing: Theme.Space.x16) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: Facette.Space.s1) {
-                    Text("Samples").facetteType(Facette.Style.title)
+                VStack(alignment: .leading, spacing: Theme.Space.x4) {
+                    Text("Samples").themeText(Theme.Text.titleSmall)
                     Text("\(library.occupiedCount) occupied slots · 200 total · \(formatBytes(library.audioBytes)) PCM · \(library.downloadedAudioCount)/\(library.occupiedCount) audio available")
-                        .facetteType(Facette.Style.body).foregroundStyle(Color(nsColor: palette.inkMuted))
+                        .themeText(Theme.Text.body).foregroundStyle(Theme.muted)
                 }
                 Spacer()
                 Button { beginImport(target: nil) } label: { Label("Import Audio…", systemImage: "square.and.arrow.down") }
@@ -45,12 +42,12 @@ struct SampleLibraryView: View {
                     .help("Import audio files and automatically convert them to 31,250 Hz, 16-bit mono PCM")
                 if connection.requiresDeviceComparison {
                     Button(action: connection.compareLocalLibrary) { Label("Compare with Volca", systemImage: "arrow.left.arrow.right") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.filled)
                         .disabled(!connection.canCompareLocalLibrary || converting)
                         .help("Read the connected device and stage sample differences without replacing the local library")
                 } else {
                     Button { confirmSend = true } label: { Label("Send to Volca", systemImage: "arrow.up.to.line") }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.filled)
                         .disabled(!connection.canTransfer || converting)
                 }
             }
@@ -58,33 +55,33 @@ struct SampleLibraryView: View {
             if !connection.pendingSamples.isEmpty {
                 HStack {
                     Label("\(connection.pendingSamples.count) staged change\(connection.pendingSamples.count == 1 ? "" : "s")", systemImage: "circle.fill")
-                        .foregroundStyle(Color(nsColor: palette.caution))
+                        .foregroundStyle(Theme.ink)
                     Spacer()
                     Text("\(formatBytes(library.audioBytes)) / \(formatBytes(VolcaLibrary.writableAudioBytes))")
-                        .facetteType(Facette.Style.readout)
+                        .themeText(Theme.Text.readout)
                     if !connection.pendingSamples.isEmpty {
                         Button("Discard Changes…") { confirmDiscard = true }.disabled(connection.isBusy || connection.isTransmittingSysEx || converting)
                     }
                 }
-                .facetteType(Facette.Style.caption)
+                .themeText(Theme.Text.small)
             }
-            HStack(spacing: Facette.Space.s3) {
+            HStack(spacing: Theme.Space.x12) {
                 TextField("Search samples or slot", text: $search).textFieldStyle(.roundedBorder).frame(maxWidth: 280)
                 Spacer()
                 Toggle("Audition on select", isOn: $auditionOnSelection).toggleStyle(.checkbox)
                 Toggle("Show empty slots", isOn: $showEmpty).toggleStyle(.checkbox)
             }
             Table(visible, selection: $selection) {
-                TableColumn("Slot") { sample in Text(String(format: "%03d", sample.id)).facetteType(Facette.Style.readout) }.width(42)
-                TableColumn("Name") { sample in Text(sample.name).facetteType(Facette.Style.body).lineLimit(1).help(sample.name) }.width(min: 110, ideal: 135)
+                TableColumn("Slot") { sample in Text(String(format: "%03d", sample.id)).themeText(Theme.Text.readout) }.width(42)
+                TableColumn("Name") { sample in Text(sample.name).themeText(Theme.Text.body).lineLimit(1).help(sample.name) }.width(min: 110, ideal: 135)
                 TableColumn("Duration") { sample in metric(sample, String(format: "%.3f s", sample.duration)) }.width(76)
                 TableColumn("Size") { sample in metric(sample, formatBytes(sample.audioByteCount)) }.width(65)
                 TableColumn("Level") { sample in metric(sample, String(format: "%.0f%%", sample.levelPercent)) }.width(45)
                 TableColumn("Speed") { sample in metric(sample, String(format: "%.2f×", sample.speedRatio)) }.width(48)
                 TableColumn("Audio") { sample in
                     Text(connection.uncertainSamples.contains(sample.id) ? "Unverified" : connection.pendingSamples.contains(sample.id) ? "Staged" : connection.isUnsavedSample(sample) ? "Edited" : sample.isEmpty ? "—" : sample.hasAudio ? "Ready" : sample.audioError != nil ? "Incomplete" : "Pending")
-                        .facetteType(Facette.Style.caption)
-                        .foregroundStyle(Color(nsColor: sample.audioError != nil || connection.pendingSamples.contains(sample.id) ? palette.caution : palette.inkMuted))
+                        .themeText(Theme.Text.small)
+                        .foregroundStyle(sample.audioError != nil || connection.pendingSamples.contains(sample.id) ? Theme.ink : Theme.muted)
                         .help(sample.audioError ?? "")
                 }.width(75)
             }
@@ -109,11 +106,11 @@ struct SampleLibraryView: View {
                 }
             }
             .frame(minHeight: 150)
-            .clipShape(RoundedRectangle(cornerRadius: Facette.Radius.md))
-            .overlay(alignment: .top) { Rectangle().fill(Color(nsColor: palette.edge)).frame(height: Facette.Stroke.rule) }
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.pad))
+            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule) }
             waveformPanel
         }
-        .padding(Facette.Space.s5)
+        .padding(Theme.Space.x24)
         .onAppear { selectFirst() }
         .onChange(of: visible.map(\.id)) { _, _ in selectFirst() }
         .onChange(of: selection) { _, _ in
@@ -158,31 +155,31 @@ struct SampleLibraryView: View {
     private var canEdit: Bool { connection.canEditSamples && !converting }
 
     private var importPanel: some View {
-        HStack(spacing: Facette.Space.s3) {
+        HStack(spacing: Theme.Space.x12) {
             if converting {
                 ProgressView().controlSize(.small)
             } else {
                 Image(systemName: "waveform.badge.plus")
-                    .foregroundStyle(Color(nsColor: palette.signalText))
+                    .foregroundStyle(Theme.ink)
             }
-            VStack(alignment: .leading, spacing: Facette.Space.s1) {
+            VStack(alignment: .leading, spacing: Theme.Space.x4) {
                 Text(conversionStatus ?? importSummary ?? "Drop audio files here to import")
-                    .facetteType(Facette.Style.bodyStrong)
+                    .themeText(Theme.Text.bodyStrong)
                     .lineLimit(1)
                 Text("Automatic conversion to 31,250 Hz · 16-bit mono PCM")
-                    .facetteType(Facette.Style.caption)
-                    .foregroundStyle(Color(nsColor: palette.inkMuted))
+                    .themeText(Theme.Text.small)
+                    .foregroundStyle(Theme.muted)
             }
             Spacer()
             Text("\(library.samples.filter(\.isEmpty).count) free slots")
-                .facetteType(Facette.Style.readout)
-                .foregroundStyle(Color(nsColor: palette.inkMuted))
+                .themeText(Theme.Text.readout)
+                .foregroundStyle(Theme.muted)
         }
-        .padding(Facette.Space.s3)
-        .background(Color(nsColor: dropTargeted && canEdit ? palette.well : palette.surface), in: RoundedRectangle(cornerRadius: Facette.Radius.sm))
+        .padding(Theme.Space.x12)
+        .background(dropTargeted && canEdit ? Theme.bg : Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
         .overlay {
-            RoundedRectangle(cornerRadius: Facette.Radius.sm)
-                .strokeBorder(Color(nsColor: dropTargeted && canEdit ? palette.signal : palette.rule), style: StrokeStyle(lineWidth: Facette.Stroke.hairline, dash: [5, 4]))
+            RoundedRectangle(cornerRadius: Theme.Radius.pad)
+                .strokeBorder(dropTargeted && canEdit ? Theme.ink : Theme.line, style: StrokeStyle(lineWidth: Theme.Stroke.rule, dash: [Theme.Space.x4, Theme.Space.x4]))
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard canEdit, !urls.isEmpty, urls.allSatisfy(\.isFileURL) else { return false }
@@ -262,7 +259,7 @@ struct SampleLibraryView: View {
     }
 
     private func metric(_ sample: VolcaSample, _ value: String) -> some View {
-        Text(sample.isEmpty ? "—" : value).facetteType(Facette.Style.readout).frame(maxWidth: .infinity, alignment: .trailing)
+        Text(sample.isEmpty ? "—" : value).themeText(Theme.Text.readout).frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     @ViewBuilder
@@ -272,31 +269,31 @@ struct SampleLibraryView: View {
     }
 
     private var waveformPanel: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s3) {
+        VStack(alignment: .leading, spacing: Theme.Space.x12) {
             HStack {
-                Text(selected.map { "\(String(format: "%03d", $0.id)) · \($0.name)" } ?? "Waveform").facetteType(Facette.Style.heading).lineLimit(1)
+                Text(selected.map { "\(String(format: "%03d", $0.id)) · \($0.name)" } ?? "Waveform").themeText(Theme.Text.bodyStrong).lineLimit(1)
                 Spacer()
                 if let selected {
                     Button("Edit…") { beginEdit(selected) }.disabled(!canEdit || !selected.hasAudio)
                     Button(selected.isEmpty ? "Import here…" : "Replace…") { beginImport(target: selected.id) }
                         .disabled(!canEdit || (!selected.isEmpty && !selected.hasAudio))
                 }
-                if let selected, !selected.isEmpty { Text("31,250 Hz · 16-bit mono").facetteType(Facette.Style.readout).foregroundStyle(Color(nsColor: palette.inkMuted)) }
+                if let selected, !selected.isEmpty { Text("31,250 Hz · 16-bit mono").themeText(Theme.Text.readout).foregroundStyle(Theme.muted) }
             }
             if let selected, selected.hasAudio {
-                SampleWaveform(sample: selected, palette: palette, playhead: currentPreview?.fraction).id(selected.id)
+                SampleWaveform(sample: selected, playhead: currentPreview?.fraction).id(selected.id)
             } else {
-                Text(selected?.audioError ?? (selected?.isEmpty == false ? "Audio is waiting to be downloaded" : "No audio in the selected slot")).facetteType(Facette.Style.body)
-                    .foregroundStyle(Color(nsColor: palette.inkMuted))
+                Text(selected?.audioError ?? (selected?.isEmpty == false ? "Audio is waiting to be downloaded" : "No audio in the selected slot")).themeText(Theme.Text.body)
+                    .foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity, minHeight: 105)
             }
-            HStack(spacing: Facette.Space.s3) {
+            HStack(spacing: Theme.Space.x12) {
                 PreviewControls(player: player, target: selectedTarget, title: "Play sample", enabled: selected?.hasAudio == true) {
                     if let selected { player.toggleSample(selected) }
                 }
                 Text(String(format: "%.3f / %.3f s", currentPreview?.elapsed ?? 0, selected?.duration ?? 0))
-                    .facetteType(Facette.Style.readout)
-                    .foregroundStyle(Color(nsColor: palette.inkMuted))
+                    .themeText(Theme.Text.readout)
+                    .foregroundStyle(Theme.muted)
                     .monospacedDigit()
                 Spacer()
                 if let selected {
@@ -309,18 +306,17 @@ struct SampleLibraryView: View {
                     .disabled(!selected.hasAudio || !connection.canExportAudio || converting)
                     .help("Export the sample preview or its original-format PCM as a WAV file")
                 }
-                PreviewVolume(player: player, palette: palette)
+                PreviewVolume(player: player)
             }
         }
-        .padding(Facette.Space.s4)
-        .background(Color(nsColor: palette.surface), in: RoundedRectangle(cornerRadius: Facette.Radius.md))
-        .overlay(alignment: .top) { Rectangle().fill(Color(nsColor: palette.edge)).frame(height: Facette.Stroke.rule) }
+        .padding(Theme.Space.x16)
+        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule) }
     }
 }
 
 struct SampleWaveform: View {
     let sample: VolcaSample
-    let palette: FacettePalette
     let playhead: Double?
     var trimRange: ClosedRange<Double>? = nil
     @State private var envelope: [VolcaSample.WaveformRange] = []
@@ -329,7 +325,7 @@ struct SampleWaveform: View {
     }
 
     var body: some View {
-        VStack(spacing: Facette.Space.s1) {
+        VStack(spacing: Theme.Space.x4) {
             let values = envelope
             Canvas { context, size in
                 let center = size.height / 2
@@ -337,7 +333,7 @@ struct SampleWaveform: View {
                 var baseline = Path()
                 baseline.move(to: CGPoint(x: 0, y: center))
                 baseline.addLine(to: CGPoint(x: size.width, y: center))
-                context.stroke(baseline, with: .color(Color(nsColor: palette.rule)), lineWidth: Facette.Stroke.hairline)
+                context.stroke(baseline, with: .color(Theme.line), lineWidth: Theme.Stroke.rule)
                 guard !values.isEmpty else { return }
 
                 let spacing = size.width / CGFloat(values.count)
@@ -356,28 +352,28 @@ struct SampleWaveform: View {
                 }
                 path.addLine(to: CGPoint(x: 0, y: center - CGFloat(min(0, values[0].minimum)) * scale))
                 path.closeSubpath()
-                let color = Color(nsColor: palette.ink)
+                let color = Theme.ink
                 context.fill(path, with: .color(color))
             }
             .frame(height: 105)
-            .background(Color(nsColor: palette.well), in: RoundedRectangle(cornerRadius: Facette.Radius.sm))
+            .background(Theme.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
             .overlay {
                 if let trimRange {
                     GeometryReader { geometry in
                         let width = geometry.size.width
                         ZStack(alignment: .leading) {
-                            Rectangle().fill(Color(nsColor: palette.ground).opacity(0.7)).frame(width: width * trimRange.lowerBound)
-                            Rectangle().fill(Color(nsColor: palette.ground).opacity(0.7)).frame(width: width * (1 - trimRange.upperBound)).offset(x: width * trimRange.upperBound)
-                            Rectangle().fill(Color(nsColor: palette.signal)).frame(width: 2).offset(x: min(width - 2, width * trimRange.lowerBound))
-                            Rectangle().fill(Color(nsColor: palette.signal)).frame(width: 2).offset(x: min(width - 2, width * trimRange.upperBound))
+                            Rectangle().fill(Theme.bg.opacity(Theme.Opacity.trimmed)).frame(width: width * trimRange.lowerBound)
+                            Rectangle().fill(Theme.bg.opacity(Theme.Opacity.trimmed)).frame(width: width * (1 - trimRange.upperBound)).offset(x: width * trimRange.upperBound)
+                            Rectangle().fill(Theme.accent).frame(width: Theme.Stroke.rule).offset(x: min(width - Theme.Stroke.rule, width * trimRange.lowerBound))
+                            Rectangle().fill(Theme.accent).frame(width: Theme.Stroke.rule).offset(x: min(width - Theme.Stroke.rule, width * trimRange.upperBound))
                         }
                     }.allowsHitTesting(false).accessibilityHidden(true)
                 }
                 if let playhead {
                     GeometryReader { geometry in
-                        Rectangle().fill(Color(nsColor: palette.signal))
-                            .frame(width: Facette.Stroke.rule, height: geometry.size.height)
-                            .offset(x: max(0, min(geometry.size.width - Facette.Stroke.rule, geometry.size.width * playhead)))
+                        Rectangle().fill(Theme.ink)
+                            .frame(width: Theme.Stroke.rule, height: geometry.size.height)
+                            .offset(x: max(0, min(geometry.size.width - Theme.Stroke.rule, geometry.size.width * playhead)))
                     }.allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
@@ -388,7 +384,7 @@ struct SampleWaveform: View {
                 Text("0.000 s")
                 Spacer()
                 Text(String(format: "%.3f s", displayedDuration))
-            }.facetteType(Facette.Style.readout).foregroundStyle(Color(nsColor: palette.inkMuted))
+            }.themeText(Theme.Text.readout).foregroundStyle(Theme.muted)
         }
     }
 }

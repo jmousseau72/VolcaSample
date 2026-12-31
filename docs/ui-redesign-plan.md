@@ -12,6 +12,28 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift build --package-p
 
 The tests cover `VolcaCore` only. Nothing tests the views, so each step also needs a visual check.
 
+## Status
+
+**Decisions (2026-12-30):** every proposal in section 4 and every recommended answer in section 6 was accepted.
+
+| Step | State |
+|---|---|
+| Prompt 0: audit | Done |
+| Prompt 1: tokens and fonts | Done. See the notes below |
+| Prompts 2 to 8 | Not started |
+
+Sections 1 and 2 describe the app before Prompt 1.
+
+### Notes from Prompt 1
+
+- **No matching colour token.** The old theme had panel, inset, success, warning and red signal colours. Panels use `fill` and insets use `bg` until the panels go. Success, warning, progress and playheads use `ink`, `muted` or `faint`.
+- **No matching spacing step.** The old 6 pt gap became 8.
+- **No matching type role.** The 18 pt heading became body 600, and uppercase mono legends became `small` in sentence case. Screen titles use the 28 pt role until the new left column brings in 32.
+- **Extra tokens.** `Size` (16, 20, 40, 44) covers icons and controls in the old layout, and `Opacity` covers pressed and trimmed states. Remove whatever is unused at Prompt 8.
+- **Left in the views.** Frame widths and heights of the current layouts, because Prompts 2 to 6 replace those layouts.
+- **Still system-drawn.** Sidebar and table backgrounds, bordered buttons, checkboxes, sliders, steppers and pickers. macOS tints some of these with the wallpaper colour.
+- **Not checked on screen.** Increase Contrast, and the Import MIDI and Rename sheets.
+
 ## 1. Current UI
 
 Everything is SwiftUI (macOS 14+), with AppKit used for open/save panels, colours and fonts.

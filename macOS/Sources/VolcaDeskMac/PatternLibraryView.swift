@@ -14,9 +14,6 @@ struct PatternLibraryView: View {
     @State private var confirmSend = false
     @State private var confirmDiscard = false
     @State private var error: String?
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    private var palette: FacettePalette { .of(contrast == .increased ? .contrast : scheme == .dark ? .dark : .light) }
     private var library: VolcaLibrary { connection.library! }
     private var selected: VolcaPattern? { library.patterns.first { $0.id == selection } }
     private var canEdit: Bool { connection.canEditPatterns }
@@ -42,14 +39,14 @@ struct PatternLibraryView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s4) {
+        VStack(alignment: .leading, spacing: Theme.Space.x16) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
                     patternHeading
-                    Spacer(minLength: Facette.Space.s3)
+                    Spacer(minLength: Theme.Space.x12)
                     patternActions
                 }
-                VStack(alignment: .leading, spacing: Facette.Space.s2) {
+                VStack(alignment: .leading, spacing: Theme.Space.x8) {
                     patternHeading
                     patternActions
                 }
@@ -57,25 +54,25 @@ struct PatternLibraryView: View {
             if !connection.pendingPatterns.isEmpty {
                 HStack {
                     Label("\(connection.pendingPatterns.count) staged pattern\(connection.pendingPatterns.count == 1 ? "" : "s")", systemImage: "circle.fill")
-                        .foregroundStyle(Color(nsColor: palette.caution))
+                        .foregroundStyle(Theme.ink)
                     Spacer()
                     Button("Discard Pattern Changes…") { confirmDiscard = true }
                         .disabled(connection.isBusy || connection.isTransmittingSysEx || connection.fileOperation != nil)
                 }
-                .facetteType(Facette.Style.caption)
+                .themeText(Theme.Text.small)
             }
             patternTransport
             Table(library.patterns, selection: $selection) {
-                TableColumn("Pattern") { pattern in Text(String(format: "%02d", pattern.id + 1)).facetteType(Facette.Style.readout) }.width(55)
-                TableColumn("Name") { pattern in Text(pattern.displayName).facetteType(Facette.Style.body).lineLimit(1).help(pattern.displayName) }
-                TableColumn("Hits") { pattern in Text("\(pattern.hitCount)").facetteType(Facette.Style.readout).frame(maxWidth: .infinity, alignment: .trailing) }.width(45)
-                TableColumn("Active steps") { pattern in Text("\(pattern.activeSteps.nonzeroBitCount)/16").facetteType(Facette.Style.readout).frame(maxWidth: .infinity, alignment: .trailing) }.width(80)
+                TableColumn("Pattern") { pattern in Text(String(format: "%02d", pattern.id + 1)).themeText(Theme.Text.readout) }.width(55)
+                TableColumn("Name") { pattern in Text(pattern.displayName).themeText(Theme.Text.body).lineLimit(1).help(pattern.displayName) }
+                TableColumn("Hits") { pattern in Text("\(pattern.hitCount)").themeText(Theme.Text.readout).frame(maxWidth: .infinity, alignment: .trailing) }.width(45)
+                TableColumn("Active steps") { pattern in Text("\(pattern.activeSteps.nonzeroBitCount)/16").themeText(Theme.Text.readout).frame(maxWidth: .infinity, alignment: .trailing) }.width(80)
                 TableColumn("Status") { pattern in
                     let uncertain = connection.uncertainPatterns.contains(pattern.id)
                     let staged = connection.pendingPatterns.contains(pattern.id)
                     Text(uncertain ? "Unverified" : staged ? "Staged" : connection.isUnsavedPattern(pattern) ? "Edited" : "Ready")
-                        .facetteType(Facette.Style.caption)
-                        .foregroundStyle(Color(nsColor: uncertain || staged ? palette.caution : palette.inkMuted))
+                        .themeText(Theme.Text.small)
+                        .foregroundStyle(uncertain || staged ? Theme.ink : Theme.muted)
                 }.width(74)
             }
             .contextMenu(forSelectionType: Int.self) { ids in
@@ -103,10 +100,10 @@ struct PatternLibraryView: View {
                 }
             }
             .frame(minHeight: 85)
-            .clipShape(RoundedRectangle(cornerRadius: Facette.Radius.md))
-            .overlay(alignment: .top) { Rectangle().fill(Color(nsColor: palette.edge)).frame(height: Facette.Stroke.rule) }
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.pad))
+            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule) }
             if let selected {
-                PatternGrid(pattern: selected, samples: library.samples, palette: palette,
+                PatternGrid(pattern: selected, samples: library.samples,
                             currentStep: player.playhead.target == .pattern(selected.id) ? player.playhead.step : nil,
                             editable: canEdit,
                             rename: { nameEditor = selected },
@@ -116,12 +113,12 @@ struct PatternLibraryView: View {
                             toggleMute: { part in edit(selected) { try $0.setFlag(.enabled, part: part, enabled: !selected.tracks[part].enabled) } },
                             editPart: { part in partEditor = PartSelection(pattern: selected, part: part, libraryDate: library.readAt) })
             } else {
-                Text("Select a pattern to edit its sequence").facetteType(Facette.Style.body)
-                    .foregroundStyle(Color(nsColor: palette.inkMuted))
+                Text("Select a pattern to edit its sequence").themeText(Theme.Text.body)
+                    .foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity, minHeight: 260)
             }
         }
-        .padding(Facette.Space.s5)
+        .padding(Theme.Space.x24)
         .onChange(of: selection) { _, _ in
             if let target = player.playhead.target, target != selected.map({ .pattern($0.id) }) { player.stop() }
         }
@@ -169,16 +166,16 @@ struct PatternLibraryView: View {
     }
 
     private var patternHeading: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s1) {
-            Text("Patterns").facetteType(Facette.Style.title)
+        VStack(alignment: .leading, spacing: Theme.Space.x4) {
+            Text("Patterns").themeText(Theme.Text.titleSmall)
             Text("\(library.patterns.count) stored sequences · 10 parts · 16 steps")
-                .facetteType(Facette.Style.body).foregroundStyle(Color(nsColor: palette.inkMuted))
+                .themeText(Theme.Text.body).foregroundStyle(Theme.muted)
         }
         .fixedSize(horizontal: true, vertical: false)
     }
 
     private var patternActions: some View {
-        HStack(spacing: Facette.Space.s2) {
+        HStack(spacing: Theme.Space.x8) {
             Button { beginNewPattern() } label: {
                 Label("New Pattern…", systemImage: "plus")
             }
@@ -211,11 +208,11 @@ struct PatternLibraryView: View {
             Spacer(minLength: 0)
             if connection.requiresDeviceComparison {
                 Button(action: connection.compareLocalLibrary) { Label("Compare with Volca", systemImage: "arrow.left.arrow.right") }
-                    .buttonStyle(.borderedProminent).disabled(!connection.canCompareLocalLibrary)
+                    .buttonStyle(.filled).disabled(!connection.canCompareLocalLibrary)
                     .help("Read the connected device and stage pattern differences")
             } else {
                 Button { confirmSend = true } label: { Label("Send Patterns", systemImage: "arrow.up.to.line") }
-                    .buttonStyle(.borderedProminent).disabled(!connection.canTransferPatterns)
+                    .buttonStyle(.filled).disabled(!connection.canTransferPatterns)
             }
         }
         .fixedSize(horizontal: true, vertical: false)
@@ -278,38 +275,38 @@ struct PatternLibraryView: View {
 
     private var patternTransport: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Facette.Space.s3) {
+            HStack(spacing: Theme.Space.x12) {
                 transportControls
-                Spacer(minLength: Facette.Space.s1)
+                Spacer(minLength: Theme.Space.x4)
                 historyControls
-                PreviewReverbMix(player: player, palette: palette)
-                PreviewVolume(player: player, palette: palette)
+                PreviewReverbMix(player: player)
+                PreviewVolume(player: player)
             }
-            VStack(alignment: .leading, spacing: Facette.Space.s2) {
-                HStack(spacing: Facette.Space.s3) {
+            VStack(alignment: .leading, spacing: Theme.Space.x8) {
+                HStack(spacing: Theme.Space.x12) {
                     transportControls
                     Spacer()
                     historyControls
                 }
-                HStack(spacing: Facette.Space.s3) {
-                    PreviewReverbMix(player: player, palette: palette)
+                HStack(spacing: Theme.Space.x12) {
+                    PreviewReverbMix(player: player)
                     Spacer()
-                    PreviewVolume(player: player, palette: palette)
+                    PreviewVolume(player: player)
                 }
             }
         }
-        .padding(Facette.Space.s3)
-        .background(Color(nsColor: palette.surface), in: RoundedRectangle(cornerRadius: Facette.Radius.md))
-        .overlay(alignment: .top) { Rectangle().fill(Color(nsColor: palette.edge)).frame(height: Facette.Stroke.rule) }
+        .padding(Theme.Space.x12)
+        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule) }
     }
 
     private var transportControls: some View {
-        HStack(spacing: Facette.Space.s3) {
+        HStack(spacing: Theme.Space.x12) {
             PreviewControls(player: player, target: selected.map { .pattern($0.id) }, title: "Play pattern", enabled: selected?.activeSteps != 0 && selected != nil) {
                 if let selected { player.togglePattern(selected, samples: library.samples) }
             }
             Stepper(value: $player.tempo, in: 40...240) {
-                Text("\(player.tempo) BPM").facetteType(Facette.Style.readout).monospacedDigit()
+                Text("\(player.tempo) BPM").themeText(Theme.Text.readout).monospacedDigit()
             }
             .fixedSize()
             .help("Preview tempo")
@@ -319,7 +316,7 @@ struct PatternLibraryView: View {
     }
 
     private var historyControls: some View {
-        HStack(spacing: Facette.Space.s2) {
+        HStack(spacing: Theme.Space.x8) {
             Button { if let selected { connection.undoPattern(selected.id) } } label: { Image(systemName: "arrow.uturn.backward") }
                 .disabled(selected.map { !connection.canUndoPattern($0.id) } ?? true)
                 .help("Undo pattern edit").accessibilityLabel("Undo pattern edit")
@@ -335,7 +332,6 @@ struct PatternLibraryView: View {
 private struct PatternGrid: View {
     let pattern: VolcaPattern
     let samples: [VolcaSample]
-    let palette: FacettePalette
     let currentStep: Int?
     let editable: Bool
     let rename: () -> Void
@@ -349,27 +345,27 @@ private struct PatternGrid: View {
     private let rowHeight: CGFloat = 20
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s3) {
+        VStack(alignment: .leading, spacing: Theme.Space.x12) {
             HStack {
-                Text("\(String(format: "%02d", pattern.id + 1)) · \(pattern.displayName)").facetteType(Facette.Style.heading).lineLimit(1)
+                Text("\(String(format: "%02d", pattern.id + 1)) · \(pattern.displayName)").themeText(Theme.Text.bodyStrong).lineLimit(1)
                 Button(action: rename) { Image(systemName: "pencil") }
                     .disabled(!editable).help("Rename pattern").accessibilityLabel("Rename pattern")
                 Spacer()
-                Text("\(pattern.activeSteps.nonzeroBitCount) active steps").facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.inkMuted))
+                Text("\(pattern.activeSteps.nonzeroBitCount) active steps").themeText(Theme.Text.small).foregroundStyle(Theme.muted)
                 Button("Clear Hits", action: clearHits).disabled(!editable || pattern.hitCount == 0)
                     .help("Clear the hit mask of all ten parts")
             }
             ScrollView([.horizontal, .vertical]) {
-                VStack(alignment: .leading, spacing: Facette.Space.s1) {
-                    HStack(spacing: Facette.Space.s1) {
-                        Text("PART / SAMPLE").facetteType(Facette.Style.legend).foregroundStyle(Color(nsColor: palette.inkMuted))
+                VStack(alignment: .leading, spacing: Theme.Space.x4) {
+                    HStack(spacing: Theme.Space.x4) {
+                        Text("Part").themeText(Theme.Text.small).foregroundStyle(Theme.muted)
                             .frame(width: rowLabelWidth, alignment: .leading)
                         ForEach(0..<16, id: \.self) { step in
                             Button { toggleStep(step) } label: {
-                                Text(String(format: "%02d", step + 1)).facetteType(Facette.Style.micro)
-                                    .foregroundStyle(Color(nsColor: currentStep == step ? palette.onSignal : pattern.isStepActive(step) ? palette.ink : palette.caution))
+                                Text(String(format: "%02d", step + 1)).themeText(Theme.Text.step)
+                                    .foregroundStyle(currentStep == step ? Theme.bg : pattern.isStepActive(step) ? Theme.ink : Theme.faint)
                                     .frame(width: cellWidth, height: rowHeight)
-                                    .background(currentStep == step ? Color(nsColor: palette.signalFill) : Color(nsColor: pattern.isStepActive(step) ? palette.stone100 : palette.well), in: RoundedRectangle(cornerRadius: Facette.Radius.xs))
+                                    .background(currentStep == step ? Theme.ink : (pattern.isStepActive(step) ? Theme.fill : Theme.bg), in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
                             }
                             .buttonStyle(.plain).disabled(!editable)
                             .help(pattern.isStepActive(step) ? "Skip step \(step + 1) for every part" : "Enable step \(step + 1)")
@@ -377,25 +373,25 @@ private struct PatternGrid: View {
                         }
                     }
                     ForEach(pattern.tracks) { track in
-                        HStack(spacing: Facette.Space.s1) {
-                            HStack(spacing: Facette.Space.s1_5) {
-                                Text(String(format: "%02d", track.id + 1)).facetteType(Facette.Style.readout)
-                                    .foregroundStyle(Color(nsColor: palette.inkMuted))
+                        HStack(spacing: Theme.Space.x4) {
+                            HStack(spacing: Theme.Space.x8) {
+                                Text(String(format: "%02d", track.id + 1)).themeText(Theme.Text.readout)
+                                    .foregroundStyle(Theme.muted)
                                 Button { toggleMute(track.id) } label: {
                                     Image(systemName: track.enabled ? "speaker.wave.1" : "speaker.slash")
-                                        .foregroundStyle(Color(nsColor: track.enabled ? palette.ink : palette.inkMuted))
+                                        .foregroundStyle(track.enabled ? Theme.ink : Theme.muted)
                                 }
                                 .buttonStyle(.plain).disabled(!editable)
                                 .help(track.enabled ? "Mute part \(track.id + 1)" : "Unmute part \(track.id + 1)")
                                 .accessibilityLabel("\(track.enabled ? "Mute" : "Unmute") part \(track.id + 1)")
                                 let sample = samples[track.sampleIndex]
                                 Button { editPart(track.id) } label: {
-                                    HStack(spacing: Facette.Space.s1) {
-                                        Text("\(String(format: "%03d", sample.id)) \(sample.name)").facetteType(Facette.Style.label).lineLimit(1)
+                                    HStack(spacing: Theme.Space.x4) {
+                                        Text("\(String(format: "%03d", sample.id)) \(sample.name)").themeText(Theme.Text.bodyStrong).lineLimit(1)
                                         Spacer(minLength: 0)
-                                        Image(systemName: "slider.horizontal.3").font(.system(size: 10))
+                                        Image(systemName: "slider.horizontal.3").font(Theme.Text.small.font).imageScale(.small)
                                     }
-                                    .foregroundStyle(Color(nsColor: palette.ink))
+                                    .foregroundStyle(Theme.ink)
                                 }
                                 .buttonStyle(.plain).disabled(!editable)
                                 .help("Edit part \(track.id + 1) · \(sample.name)")
@@ -406,37 +402,37 @@ private struct PatternGrid: View {
                         }
                     }
                 }
-                .padding(Facette.Space.s1)
+                .padding(Theme.Space.x4)
             }
             .frame(minHeight: 266, idealHeight: 266, maxHeight: 275)
-            .background(Color(nsColor: palette.well), in: RoundedRectangle(cornerRadius: Facette.Radius.sm))
-            HStack(spacing: Facette.Space.s3) {
-                legend("Hit", color: palette.signal)
-                legend("Off", color: palette.stone100)
-                legend("Skipped / muted", color: palette.stone300)
+            .background(Theme.bg, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+            HStack(spacing: Theme.Space.x12) {
+                legend("Hit", color: Theme.accent)
+                legend("Off", color: Theme.dot)
+                legend("Skipped / muted", color: Theme.faint)
                 Spacer(minLength: 0)
                 Text("Click step numbers to skip. Select a part to edit its sound.")
                     .lineLimit(1)
             }
-            .facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.inkMuted))
+            .themeText(Theme.Text.small).foregroundStyle(Theme.muted)
         }
-        .padding(Facette.Space.s4)
-        .background(Color(nsColor: palette.surface), in: RoundedRectangle(cornerRadius: Facette.Radius.md))
-        .overlay(alignment: .top) { Rectangle().fill(Color(nsColor: palette.edge)).frame(height: Facette.Stroke.rule) }
+        .padding(Theme.Space.x16)
+        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
+        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: Theme.Stroke.rule) }
     }
 
     private func cell(_ track: VolcaPattern.Track, _ step: Int) -> some View {
         let hit = track.hasHit(at: step)
         let plays = pattern.isStepActive(step) && track.enabled
         return Button { toggleHit(track.id, step) } label: {
-            RoundedRectangle(cornerRadius: Facette.Radius.xs)
-                .fill(Color(nsColor: currentStep == step ? palette.stone200 : palette.stone100))
+            RoundedRectangle(cornerRadius: Theme.Radius.pad)
+                .fill(currentStep == step ? Theme.dot : Theme.fill)
                 .overlay {
-                    RoundedRectangle(cornerRadius: Facette.Radius.xs)
-                        .strokeBorder(Color(nsColor: currentStep == step ? palette.signalText : step.isMultiple(of: 4) ? palette.edgeQuiet : palette.rule), lineWidth: currentStep == step ? Facette.Stroke.rule : Facette.Stroke.hairline)
+                    RoundedRectangle(cornerRadius: Theme.Radius.pad)
+                        .strokeBorder(currentStep == step ? Theme.ink : step.isMultiple(of: 4) ? Theme.faint : Theme.line, lineWidth: currentStep == step ? Theme.Stroke.strong : Theme.Stroke.rule)
                     if hit {
-                        RoundedRectangle(cornerRadius: Facette.Radius.xs)
-                            .fill(Color(nsColor: plays ? palette.signal : palette.stone300))
+                        RoundedRectangle(cornerRadius: Theme.Radius.pad)
+                            .fill(plays ? Theme.accent : Theme.faint)
                             .frame(width: 10, height: 10)
                     }
                 }
@@ -447,9 +443,9 @@ private struct PatternGrid: View {
         .accessibilityLabel("Part \(track.id + 1), step \(step + 1), \(hit ? (plays ? "hit" : "skipped or muted hit") : "off")")
     }
 
-    private func legend(_ title: String, color: NSColor) -> some View {
-        HStack(spacing: Facette.Space.s1_5) {
-            RoundedRectangle(cornerRadius: Facette.Radius.xs).fill(Color(nsColor: color)).frame(width: 10, height: 10)
+    private func legend(_ title: String, color: Color) -> some View {
+        HStack(spacing: Theme.Space.x8) {
+            RoundedRectangle(cornerRadius: Theme.Radius.pad).fill(color).frame(width: 10, height: 10)
             Text(title)
         }
     }

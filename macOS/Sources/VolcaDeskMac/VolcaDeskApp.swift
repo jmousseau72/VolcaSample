@@ -98,7 +98,7 @@ struct VolcaDeskApp: App {
                 }
                 .pickerStyle(.segmented)
             }
-            .padding(Facette.Space.s5)
+            .padding(Theme.Space.x24)
             .frame(width: 400)
             .preferredColorScheme(appearance.scheme)
         }

@@ -10,8 +10,6 @@ struct NewPatternView: View {
     @State private var sampleSlots: [Int]
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
 
     init(library: VolcaLibrary, destination: VolcaPattern, apply: @escaping (VolcaPattern, VolcaPattern) throws -> Void) {
         self.library = library
@@ -20,7 +18,6 @@ struct NewPatternView: View {
         _sampleSlots = State(initialValue: PatternEdit.initialSampleSlots(availableSlots: library.samples.filter { !$0.isEmpty }.map(\.id)))
     }
 
-    private var palette: FacettePalette { .of(contrast == .increased ? .contrast : scheme == .dark ? .dark : .light) }
     private var target: VolcaPattern { library.patterns.first { $0.id == destination }! }
     private var occupiedSamples: [VolcaSample] { library.samples.filter { !$0.isEmpty } }
     private var sampleChoices: [VolcaSample] { occupiedSamples.isEmpty ? library.samples : occupiedSamples }
@@ -30,41 +27,41 @@ struct NewPatternView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s4) {
-            VStack(alignment: .leading, spacing: Facette.Space.s1) {
-                Text("New Pattern").facetteType(Facette.Style.title)
+        VStack(alignment: .leading, spacing: Theme.Space.x16) {
+            VStack(alignment: .leading, spacing: Theme.Space.x4) {
+                Text("New Pattern").themeText(Theme.Text.titleSmall)
                 Text("Create a blank sequence with ten parts and neutral sound settings.")
-                    .facetteType(Facette.Style.body).foregroundStyle(Color(nsColor: palette.inkMuted))
+                    .themeText(Theme.Text.body).foregroundStyle(Theme.muted)
             }
 
-            VStack(alignment: .leading, spacing: Facette.Space.s3) {
+            VStack(alignment: .leading, spacing: Theme.Space.x12) {
                 HStack {
                     TextField("Name", text: $name).textFieldStyle(.roundedBorder)
-                    Text("\(name.utf8.count)/32").facetteType(Facette.Style.readout)
-                        .foregroundStyle(Color(nsColor: validName ? palette.inkMuted : palette.caution))
+                    Text("\(name.utf8.count)/32").themeText(Theme.Text.readout)
+                        .foregroundStyle(validName ? Theme.muted : Theme.ink)
                 }
                 if !validName {
                     Text("Enter 1–32 printable ASCII characters.")
-                        .facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.caution))
+                        .themeText(Theme.Text.small).foregroundStyle(Theme.ink)
                 }
-                HStack(spacing: Facette.Space.s4) {
+                HStack(spacing: Theme.Space.x16) {
                     Picker("Destination", selection: $destination) {
                         ForEach(library.patterns) { pattern in
                             Text(String(format: "%02d · %@ · %d hits", pattern.id + 1, pattern.displayName, pattern.hitCount)).tag(pattern.id)
                         }
                     }
                     Stepper(value: $stepCount, in: 1...16) {
-                        Text("\(stepCount) active steps").facetteType(Facette.Style.readout).monospacedDigit()
+                        Text("\(stepCount) active steps").themeText(Theme.Text.readout).monospacedDigit()
                     }
                     .fixedSize().accessibilityLabel("Active steps")
                 }
             }
-            .padding(Facette.Space.s3)
-            .background(Color(nsColor: palette.surface), in: RoundedRectangle(cornerRadius: Facette.Radius.md))
+            .padding(Theme.Space.x12)
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
 
-            VStack(alignment: .leading, spacing: Facette.Space.s3) {
+            VStack(alignment: .leading, spacing: Theme.Space.x12) {
                 HStack {
-                    Text("Sample assignments").facetteType(Facette.Style.heading)
+                    Text("Sample assignments").themeText(Theme.Text.bodyStrong)
                     Spacer()
                     Button("Reset Assignments") {
                         sampleSlots = PatternEdit.initialSampleSlots(availableSlots: occupiedSamples.map(\.id))
@@ -72,13 +69,13 @@ struct NewPatternView: View {
                 }
                 if occupiedSamples.isEmpty {
                     Text("The library has no samples yet. Assign slots now and import audio before auditioning.")
-                        .facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.caution))
+                        .themeText(Theme.Text.small).foregroundStyle(Theme.ink)
                 }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: Facette.Space.s4), GridItem(.flexible())], spacing: Facette.Space.s3) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Space.x16), GridItem(.flexible())], spacing: Theme.Space.x12) {
                     ForEach(0..<10, id: \.self) { part in
-                        HStack(spacing: Facette.Space.s2) {
-                            Text(String(format: "%02d", part + 1)).facetteType(Facette.Style.readout)
-                                .foregroundStyle(Color(nsColor: palette.inkMuted))
+                        HStack(spacing: Theme.Space.x8) {
+                            Text(String(format: "%02d", part + 1)).themeText(Theme.Text.readout)
+                                .foregroundStyle(Theme.muted)
                             Picker("Sample for part \(part + 1)", selection: $sampleSlots[part]) {
                                 ForEach(sampleChoices) { sample in
                                     Text(String(format: "%03d · %@", sample.id, sample.name)).tag(sample.id)
@@ -89,13 +86,13 @@ struct NewPatternView: View {
                     }
                 }
             }
-            .padding(Facette.Space.s3)
-            .background(Color(nsColor: palette.surface), in: RoundedRectangle(cornerRadius: Facette.Radius.md))
+            .padding(Theme.Space.x12)
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
 
             Label(String(format: "Pattern %02d · %@ will be replaced in the working library. Undo restores its original settings.", target.id + 1, target.displayName),
                   systemImage: target.hitCount == 0 && target.name == "Init Pattern" ? "info.circle" : "exclamationmark.circle")
-                .facetteType(Facette.Style.caption)
-                .foregroundStyle(Color(nsColor: target.hitCount == 0 && target.name == "Init Pattern" ? palette.inkMuted : palette.caution))
+                .themeText(Theme.Text.small)
+                .foregroundStyle(target.hitCount == 0 && target.name == "Init Pattern" ? Theme.muted : Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
@@ -108,14 +105,12 @@ struct NewPatternView: View {
                     } catch { self.error = error.localizedDescription }
                 }
                 .disabled(!validName)
-                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                .buttonStyle(.filled).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(Facette.Space.s5)
+        .padding(Theme.Space.x24)
         .frame(width: 660)
-        .background(Color(nsColor: palette.ground))
-        .foregroundStyle(Color(nsColor: palette.ink))
-        .tint(Color(nsColor: palette.signalText))
+        .themeGround()
         .alert("Pattern creation failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) { error = nil }
         } message: { Text(error ?? "") }

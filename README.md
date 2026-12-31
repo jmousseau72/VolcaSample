@@ -1,6 +1,6 @@
 # VolcaDeskMac
 
-A native macOS sample librarian and pattern editor for the **KORG Volca Sample 2**, based on the open-source [VolcaDesk](https://github.com/SimonArrowhead/VolcaDesk) project. The Mac application uses SwiftUI, CoreMIDI, AVFoundation and the [Facette Design System](https://github.com/jmousseau72/Facette-Design-System).
+A native macOS sample librarian and pattern editor for the **KORG Volca Sample 2**, based on the open-source [VolcaDesk](https://github.com/SimonArrowhead/VolcaDesk) project. The Mac application uses SwiftUI, CoreMIDI and AVFoundation. Its look follows the [UI redesign spec](docs/ui-redesign-spec.md).
 
 ## macOS 0.1.0 development build
 

@@ -14,8 +14,6 @@ struct MIDIPatternImportView: View {
     @State private var useMIDITempo = true
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
 
     init(sequence: MIDIImportSequence, library: VolcaLibrary, destination: VolcaPattern,
          apply: @escaping (MIDIPatternImport.Conversion, [VolcaPattern], Int?) throws -> Void) {
@@ -28,7 +26,6 @@ struct MIDIPatternImportView: View {
         _assignments = State(initialValue: grid.defaultAssignments(template: destination, samples: library.samples, sections: 0..<1))
     }
 
-    private var palette: FacettePalette { .of(contrast == .increased ? .contrast : scheme == .dark ? .dark : .light) }
     private var samples: [VolcaSample] { library.samples.filter { !$0.isEmpty } }
     private var template: VolcaPattern { library.patterns.first { $0.id == destination }! }
     private var sectionRange: Range<Int> { firstSection..<(firstSection + sectionQuantity) }
@@ -45,11 +42,11 @@ struct MIDIPatternImportView: View {
 
     var body: some View {
         let conversion = candidate
-        VStack(alignment: .leading, spacing: Facette.Space.s4) {
-            VStack(alignment: .leading, spacing: Facette.Space.s1) {
-                Text("Import MIDI").facetteType(Facette.Style.title)
+        VStack(alignment: .leading, spacing: Theme.Space.x16) {
+            VStack(alignment: .leading, spacing: Theme.Space.x4) {
+                Text("Import MIDI").themeText(Theme.Text.titleSmall)
                 Text("\(sequence.name) · \(sequence.notes.count) note triggers · \(grid.sectionCount) section\(grid.sectionCount == 1 ? "" : "s")")
-                    .facetteType(Facette.Style.body).foregroundStyle(Color(nsColor: palette.inkMuted)).lineLimit(1)
+                    .themeText(Theme.Text.body).foregroundStyle(Theme.muted).lineLimit(1)
             }
             importControls
             mappingTable
@@ -70,14 +67,12 @@ struct MIDIPatternImportView: View {
                     } catch { self.error = error.localizedDescription }
                 }
                 .disabled(!canStage(conversion))
-                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                .buttonStyle(.filled).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(Facette.Space.s5)
+        .padding(Theme.Space.x24)
         .frame(width: 950)
-        .background(Color(nsColor: palette.ground))
-        .foregroundStyle(Color(nsColor: palette.ink))
-        .tint(Color(nsColor: palette.signalText))
+        .themeGround()
         .onChange(of: destination) { _, _ in
             sectionQuantity = min(sectionQuantity, maximumSections)
             autoMap()
@@ -95,8 +90,8 @@ struct MIDIPatternImportView: View {
     }
 
     private var importControls: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s3) {
-            HStack(spacing: Facette.Space.s4) {
+        VStack(alignment: .leading, spacing: Theme.Space.x12) {
+            HStack(spacing: Theme.Space.x16) {
                 Picker("Mapping", selection: Binding(get: { grid.mapping }, set: { rebuild(mapping: $0, timing: grid.timing) })) {
                     ForEach(MIDIPatternImport.Mapping.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -106,14 +101,14 @@ struct MIDIPatternImportView: View {
                 }
                 .pickerStyle(.segmented)
             }
-            HStack(spacing: Facette.Space.s4) {
-                HStack(spacing: Facette.Space.s1) {
-                    Text("First section").facetteType(Facette.Style.label)
+            HStack(spacing: Theme.Space.x16) {
+                HStack(spacing: Theme.Space.x4) {
+                    Text("First section").themeText(Theme.Text.bodyStrong)
                     TextField("Section", value: Binding(get: { firstSection + 1 }, set: { firstSection = max(0, min(grid.sectionCount - 1, $0 - 1)) }), format: .number.grouping(.never))
                         .frame(width: 50).monospacedDigit()
                     Stepper(value: $firstSection, in: 0...max(0, grid.sectionCount - 1)) { EmptyView() }
                         .labelsHidden().accessibilityLabel("First MIDI section")
-                    Text("of \(grid.sectionCount)").facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.inkMuted))
+                    Text("of \(grid.sectionCount)").themeText(Theme.Text.small).foregroundStyle(Theme.muted)
                 }
                 Picker("Destination", selection: $destination) {
                     ForEach(library.patterns) { pattern in
@@ -122,7 +117,7 @@ struct MIDIPatternImportView: View {
                 }.frame(maxWidth: 340)
                 Stepper(value: $sectionQuantity, in: 1...maximumSections) {
                     Text("\(sectionQuantity) pattern\(sectionQuantity == 1 ? "" : "s")")
-                        .facetteType(Facette.Style.readout)
+                        .themeText(Theme.Text.readout)
                 }
                 .fixedSize().accessibilityLabel("Number of patterns to import")
                 Spacer()
@@ -130,26 +125,26 @@ struct MIDIPatternImportView: View {
             }
             if let tempo = sequence.initialTempo, sequence.hasTempoChanges || tempo < 40 || tempo > 240 {
                 Text(sequence.hasTempoChanges ? "The file contains tempo changes. The first tempo is used for local preview." : "The MIDI tempo is outside the preview's 40–240 BPM range.")
-                    .facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.caution))
+                    .themeText(Theme.Text.small).foregroundStyle(Theme.ink)
             }
         }
-        .padding(Facette.Space.s3)
-        .background(Color(nsColor: palette.surface), in: RoundedRectangle(cornerRadius: Facette.Radius.md))
+        .padding(Theme.Space.x12)
+        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
     }
 
     private var mappingTable: some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s2) {
-            HStack(spacing: Facette.Space.s2) {
-                Text("PART").frame(width: 40, alignment: .leading)
-                Text("MIDI LANE").frame(width: 300, alignment: .leading)
-                Text("SAMPLE SLOT").frame(maxWidth: .infinity, alignment: .leading)
-                if grid.mapping == .samplerTracks { Text("ROOT").frame(width: 50) }
-                Text("SECTION \(firstSection + 1) · STEPS 1–16").frame(width: 192, alignment: .leading)
+        VStack(alignment: .leading, spacing: Theme.Space.x8) {
+            HStack(spacing: Theme.Space.x8) {
+                Text("Part").frame(width: 40, alignment: .leading)
+                Text("MIDI lane").frame(width: 300, alignment: .leading)
+                Text("Sample slot").frame(maxWidth: .infinity, alignment: .leading)
+                if grid.mapping == .samplerTracks { Text("Root").frame(width: 50) }
+                Text("Section \(firstSection + 1) · steps 1–16").frame(width: 192, alignment: .leading)
             }
-            .facetteType(Facette.Style.legend).foregroundStyle(Color(nsColor: palette.inkMuted))
+            .themeText(Theme.Text.small).foregroundStyle(Theme.muted)
             ForEach(0..<10, id: \.self) { part in
-                HStack(spacing: Facette.Space.s2) {
-                    Text(String(format: "%02d", part + 1)).facetteType(Facette.Style.readout).frame(width: 40, alignment: .leading)
+                HStack(spacing: Theme.Space.x8) {
+                    Text(String(format: "%02d", part + 1)).themeText(Theme.Text.readout).frame(width: 40, alignment: .leading)
                     Picker("MIDI lane for part \(part + 1)", selection: Binding(get: { assignments[part].lane }, set: { lane in
                         manuallyMapped = true
                         if let lane {
@@ -184,17 +179,17 @@ struct MIDIPatternImportView: View {
                 }
             }
         }
-        .padding(Facette.Space.s3)
-        .background(Color(nsColor: palette.surface), in: RoundedRectangle(cornerRadius: Facette.Radius.md))
+        .padding(Theme.Space.x12)
+        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.pad))
     }
 
     private func stepPreview(part: Int) -> some View {
         let mask = assignments[part].lane.map { grid.stepMask(in: firstSection, lane: $0) } ?? 0
-        return HStack(spacing: 2) {
+        return HStack(spacing: Theme.Stroke.strong) {
             ForEach(0..<16, id: \.self) { step in
-                RoundedRectangle(cornerRadius: Facette.Radius.xs)
-                    .fill(Color(nsColor: mask & (1 << step) != 0 ? palette.signal :
-                                step < grid.steps(in: firstSection) ? palette.stone100 : palette.well))
+                RoundedRectangle(cornerRadius: Theme.Radius.pad)
+                    .fill(mask & (1 << step) != 0 ? Theme.accent :
+                                step < grid.steps(in: firstSection) ? Theme.dot : Theme.line)
                     .frame(width: 10, height: 15)
             }
         }
@@ -204,23 +199,23 @@ struct MIDIPatternImportView: View {
 
     @ViewBuilder
     private func conversionStatus(_ result: Result<MIDIPatternImport.Conversion, Error>) -> some View {
-        VStack(alignment: .leading, spacing: Facette.Space.s1) {
+        VStack(alignment: .leading, spacing: Theme.Space.x4) {
             switch result {
             case .success(let converted):
                 let summary = converted.summary
                 Text("\(summary.hits) hits · \(summary.delayed) delayed · \(summary.timingAdjusted) timing adjustments · \(summary.merged) merged · \(summary.pitchClamped) pitch limits")
-                    .facetteType(Facette.Style.readout)
+                    .themeText(Theme.Text.readout)
                 if summary.unmapped + summary.outsideSections > 0 || summary.merged + summary.pitchClamped > 0 {
                     Text("\(summary.unmapped) unmapped notes · \(summary.outsideSections) notes outside the selected sections")
-                        .facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.caution))
+                        .themeText(Theme.Text.small).foregroundStyle(Theme.ink)
                 }
             case .failure(let error):
-                Text(error.localizedDescription).facetteType(Facette.Style.body).foregroundStyle(Color(nsColor: palette.caution))
+                Text(error.localizedDescription).themeText(Theme.Text.body).foregroundStyle(Theme.ink)
             }
             Text("Replace the steps and recorded motion in pattern \(targets.map { String(format: "%02d", $0.id + 1) }.joined(separator: ", ")). Base sound settings use the first destination as the template.")
-                .facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.inkMuted))
+                .themeText(Theme.Text.small).foregroundStyle(Theme.muted)
             Text("MIDI notes become one trigger per part per step. Velocity, timing and sampler pitch are recorded as Volca motion.")
-                .facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.inkMuted))
+                .themeText(Theme.Text.small).foregroundStyle(Theme.muted)
         }
     }
 

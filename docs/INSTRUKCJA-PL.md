@@ -2,7 +2,7 @@
 
 ## VolcaDeskMac 0.1.0
 
-Natywna wersja dla macOS 14 i nowszych używa SwiftUI, CoreMIDI, AVFoundation i systemu projektowania Facette. Dostępne są wygląd systemowy, tryb jasny i ciemny oraz automatyczne dostosowanie do zwiększonego kontrastu. Aplikacja działa również z zapisaną lokalnie biblioteką bez podłączonej Volki.
+Natywna wersja dla macOS 14 i nowszych używa SwiftUI, CoreMIDI i AVFoundation. Dostępne są wygląd systemowy, tryb jasny i ciemny oraz automatyczne dostosowanie do zwiększonego kontrastu. Aplikacja działa również z zapisaną lokalnie biblioteką bez podłączonej Volki.
 
 Zainstaluj Xcode, sklonuj [repozytorium VolcaDeskMac](https://github.com/jmousseau72/VolcaDeskMac) i uruchom poniższe polecenia w jego katalogu głównym:
 

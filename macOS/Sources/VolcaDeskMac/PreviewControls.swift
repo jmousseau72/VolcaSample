@@ -14,18 +14,18 @@ struct PreviewControls: View {
     private var isPaused: Bool { isCurrent && player.playhead.state == .paused }
 
     var body: some View {
-        HStack(spacing: Facette.Space.s2) {
+        HStack(spacing: Theme.Space.x8) {
             Button(action: action) {
                 Label(isPlaying ? "Pause" : isPaused ? "Resume" : title,
                       systemImage: isPlaying ? "pause.fill" : "play.fill")
-                    .facetteType(Facette.Style.label)
+                    .themeText(Theme.Text.bodyStrong)
                     .lineLimit(1)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.filled)
             .disabled(!enabled)
             .keyboardShortcut(.space, modifiers: [])
             Button(action: player.stop) {
-                Image(systemName: "stop.fill").frame(width: Facette.Size.iconS)
+                Image(systemName: "stop.fill").frame(width: Theme.Size.iconSmall)
             }
             .buttonStyle(.bordered)
             .disabled(!isCurrent || player.playhead.state == .stopped)
@@ -38,11 +38,10 @@ struct PreviewControls: View {
 
 struct PreviewVolume: View {
     @ObservedObject var player: AudioPreviewPlayer
-    let palette: FacettePalette
     var body: some View {
-        HStack(spacing: Facette.Space.s1_5) {
+        HStack(spacing: Theme.Space.x8) {
             Image(systemName: player.volume == 0 ? "speaker.slash" : "speaker.wave.2")
-                .foregroundStyle(Color(nsColor: palette.inkMuted))
+                .foregroundStyle(Theme.muted)
                 .accessibilityHidden(true)
             Slider(value: $player.volume, in: 0...1) { Text("Preview volume") }
                 .labelsHidden()
@@ -55,17 +54,16 @@ struct PreviewVolume: View {
 
 struct PreviewReverbMix: View {
     @ObservedObject var player: AudioPreviewPlayer
-    let palette: FacettePalette
 
     var body: some View {
-        HStack(spacing: Facette.Space.s1_5) {
-            Text("Reverb").facetteType(Facette.Style.caption).foregroundStyle(Color(nsColor: palette.inkMuted))
+        HStack(spacing: Theme.Space.x8) {
+            Text("Reverb").themeText(Theme.Text.small).foregroundStyle(Theme.muted)
             Slider(value: $player.reverbMix, in: 0...1) { Text("Preview reverb mix") }
                 .labelsHidden()
                 .frame(width: 76)
                 .accessibilityLabel("Preview reverb mix")
                 .accessibilityValue("\(Int((player.reverbMix * 100).rounded())) percent wet")
-            Text("\(Int((player.reverbMix * 100).rounded()))%").facetteType(Facette.Style.readout)
+            Text("\(Int((player.reverbMix * 100).rounded()))%").themeText(Theme.Text.readout)
                 .monospacedDigit().frame(width: 38, alignment: .trailing)
         }
         .fixedSize()

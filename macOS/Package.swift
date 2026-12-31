@@ -7,7 +7,8 @@ let package = Package(
     products: [.executable(name: "VolcaDeskMac", targets: ["VolcaDeskMac"])],
     targets: [
         .target(name: "VolcaCore"),
-        .executableTarget(name: "VolcaDeskMac", dependencies: ["VolcaCore"]),
+        .executableTarget(name: "VolcaDeskMac", dependencies: ["VolcaCore"],
+                          resources: [.copy("Resources/Fonts")]),
         .testTarget(name: "VolcaCoreTests", dependencies: ["VolcaCore"])
     ]
 )

@@ -189,7 +189,7 @@ final class AudioPreviewPlayer: ObservableObject {
     private func refreshPlayhead(stepChangesOnly: Bool = false) {
         let next = mixer.change { $0.playhead }
         // The pattern grid shows the current step. Redrawing its buttons, table
-        // and Facette typography for every fractional playhead tick is unnecessary.
+        // and typography for every fractional playhead tick is unnecessary.
         if stepChangesOnly, case .pattern = next.target,
            next.target == playhead.target, next.state == playhead.state,
            next.step == playhead.step, next.duration == playhead.duration {

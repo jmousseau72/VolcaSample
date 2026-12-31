@@ -1,6 +1,6 @@
 # VolcaDesk for macOS
 
-Native SwiftUI application targeting macOS 14 and later (version 0.1.0). VolcaDesk reads, edits, creates, imports, previews, saves, exports and transfers sample libraries and patterns for the KORG Volca Sample 2 over USB MIDI. It uses CoreMIDI for communication, AVFoundation for local audio, and Facette for its light, dark and high-contrast interface.
+Native SwiftUI application targeting macOS 14 and later (version 0.1.0). VolcaDesk reads, edits, creates, imports, previews, saves, exports and transfers sample libraries and patterns for the KORG Volca Sample 2 over USB MIDI. It uses CoreMIDI for communication, AVFoundation for local audio, and its own light, dark and high-contrast theme.
 
 ## Run locally
 
@@ -133,8 +133,8 @@ The fingerprint hashes occupied sample slots in ascending order using their two-
 
 ## Design system
 
-The app uses the generated `FacetteTokens.swift` from [Facette Design System](https://github.com/jmousseau72/Facette-Design-System) revision `0318f9d`. The application uses its semantic palette, spacing, section rules, corner radii and type styles. Fonts use Facette's platform fallback until the font assets are bundled. The Appearance menu and Settings support System, Light and Dark. macOS Increase Contrast selects the Facette contrast palette.
+`Sources/VolcaDeskMac/Theme.swift` holds every colour, type role, spacing step and line width, as set out in the [UI redesign spec](../docs/ui-redesign-spec.md). Views use these tokens and never raw values. The colours follow the Light and Dark appearances, and macOS Increase Contrast strengthens the quieter ones. The Appearance menu and Settings support System, Light and Dark.
 
-To update the design tokens, run Facette's `tools/gen.py project/tokens.json out` and copy the generated `FacetteTokens.swift` to `Sources/VolcaDeskMac/`.
+Archivo, Inter and JetBrains Mono are bundled from `Sources/VolcaDeskMac/Resources/Fonts` with their SIL Open Font License files. If a font cannot be loaded, the matching system face is used.
 
 The platform-independent endpoint and SysEx parsing types live in `VolcaCore`. The CoreMIDI client and SwiftUI presentation live in `VolcaDeskMac`.

@@ -2,7 +2,7 @@
 
 ## Build the native macOS app
 
-The [Swift package](../macOS/Package.swift) targets macOS 14 and later. The `VolcaCore` target handles Volca data, file formats and preview rendering. `VolcaDeskMac` provides the SwiftUI application and CoreMIDI device connection. The macOS app uses system frameworks and generated Facette design tokens. It requires no separate audio conversion executable or Windows MIDI helper.
+The [Swift package](../macOS/Package.swift) targets macOS 14 and later. The `VolcaCore` target handles Volca data, file formats and preview rendering. `VolcaDeskMac` provides the SwiftUI application and CoreMIDI device connection. The macOS app uses system frameworks and three bundled fonts. It requires no separate audio conversion executable or Windows MIDI helper.
 
 Install Xcode with the macOS SDK and XCTest. Run these commands from the repository root, with the full Xcode toolchain selected:
 
@@ -61,7 +61,7 @@ The script writes `SHA256SUMS.txt` and `MD5SUMS.txt` next to the finished packag
 ## Third-party components
 
 - The VolcaDesk code, MIDI helper, example beat and build scripts are released under the [MIT license](../LICENSE).
-- The macOS application uses Apple's SwiftUI, AppKit, CoreMIDI, AVFoundation and CryptoKit frameworks, and system zlib for deflated archives. Its palette and component tokens are generated from the [Facette Design System](https://github.com/jmousseau72/Facette-Design-System). See the [macOS design system guide](../macOS/README.md#design-system).
+- The macOS application uses Apple's SwiftUI, AppKit, CoreMIDI, AVFoundation and CryptoKit frameworks, and system zlib for deflated archives. It bundles the Archivo, Inter and JetBrains Mono fonts under the [SIL Open Font License](../macOS/Sources/VolcaDeskMac/Resources/Fonts). See the [macOS design system guide](../macOS/README.md#design-system).
 - [NAudio.WinMM](https://www.nuget.org/packages/NAudio.WinMM/2.2.1) and [NAudio.Wasapi](https://www.nuget.org/packages/NAudio.Wasapi/2.2.1) 2.2.1 handle audio output and Windows audio-session information. See the [NAudio notice](../src/NAudio-LICENSE.txt).
 - The Windows packages include the .NET 10 runtime and Windows Desktop components with the license and third-party notices supplied by the runtime packages.
 - [Inno Setup](https://jrsoftware.org/isinfo.php) builds the installer. [FFmpeg and ffprobe](https://ffmpeg.org/download.html) are separate tools used for audio conversion. Neither FFmpeg nor a KORG driver is distributed in these packages.
