@@ -133,8 +133,11 @@ final class MIDIConnection: ObservableObject {
     var hasUnsavedChanges: Bool {
         guard let library else { return false }
         if let savedLibrary { return !library.sameContents(as: savedLibrary) }
-        return hasStagedChanges
+        return hasStagedChanges || isUnsavedRead
     }
+
+    /// Read from the Volca and never saved. One with missing audio cannot be saved.
+    private var isUnsavedRead: Bool { savedLibrary == nil && library?.isComplete == true }
 
     func isUnsavedSample(_ sample: VolcaSample) -> Bool {
         guard let savedLibrary else { return false }
@@ -722,7 +725,9 @@ final class MIDIConnection: ObservableObject {
         guard hasUnsavedChanges || hasStagedChanges else { return true }
         let alert = NSAlert()
         alert.messageText = heading
-        alert.informativeText = hasUnsavedChanges
+        alert.informativeText = isUnsavedRead && !hasStagedChanges
+            ? "This library was read from the Volca and has not been saved to a file. Save it to keep a copy on this Mac."
+            : hasUnsavedChanges
             ? "The current library contains unsaved changes. Save a local copy to preserve them."
             : "The current library has staged device changes. Its saved file preserves the samples and patterns."
         if hasUnsavedChanges, canSaveLibrary {

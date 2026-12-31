@@ -251,7 +251,7 @@ struct HelpTopic: Identifiable {
             ]),
             Group("Saving", [
                 Entry("Save Library", "Needs the audio of every sample. If some is missing, choose Device → Retry Missing Audio."),
-                Entry("Unsaved changes", "You are asked before you quit or open something else."),
+                Entry("Unsaved changes", "You are asked before you quit or open something else. A library you received from the Volca counts as unsaved until you save it to a file."),
             ]),
         ]),
         HelpTopic("Shortcuts", "Every command is also in the menus.", [
