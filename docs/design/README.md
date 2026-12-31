@@ -1,6 +1,6 @@
 # Icons
 
-`icons.png` is the reference board. The other PNG files are the screen boards for the UI redesign.
+`icons.png` is the reference board. The screen boards from the finished redesign are in the [archive](../archive/ui-redesign/README.md).
 
 ## What ships
 

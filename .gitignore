@@ -29,3 +29,4 @@
 *.png
 !/docs/*.png
 !/docs/design/*.png
+!/docs/archive/ui-redesign/boards/*.png

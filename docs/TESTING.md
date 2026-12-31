@@ -22,6 +22,17 @@ Physical USB tests on a Volca Sample 2 confirmed:
 
 Local application checks also produced 167 batch WAV files (151 samples and 16 pattern mixes), 327 WAV files with all 160 stems included, and 176 MIDI files (16 full patterns and their 160 individual parts). A new sequence created over an existing 40-hit pattern was successfully undone. The sample library and backup archive were intact after the hardware tests. These checks cover the tested device and Mac setup. Local playback and rendered exports approximate the hardware DSP. See the [macOS guide](../macOS/README.md) for additional transfer and preview details.
 
+### Interface
+
+The 67 tests cover the core library, not the screens. The interface was checked separately on one Mac, with simulated clicks and typing in test windows and by looking at the running app:
+
+- Every screen and sheet was rendered in Light, Dark and Onyx, with each dot color on Patterns, Samples, the edit sheet and Import MIDI.
+- Thirty-six switches between the four appearances each repainted in under a tenth of a second.
+- With the audio output open, playback started 13 to 39 ms after a click on a sample. The first preview after a break takes about a tenth of a second longer. These times are measured in the app, not at the speakers.
+- The scrollbar on Samples stays clear of the times at the default and minimum window sizes.
+
+Not run with the redesigned interface: Send and Compare with a connected Volca, Replace, and dropping audio files onto Samples. Manual accessibility testing has not been done.
+
 ## Original Windows and web validation
 
 The following sections document tests of the upstream Windows application and web beta.

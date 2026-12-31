@@ -4,7 +4,10 @@
 
 ### Changes
 
-- Native SwiftUI application for macOS 14 and later with Facette System, Light, Dark and Increase Contrast palettes, and traditional filled PCM waveforms.
+- Native SwiftUI application for macOS 14 and later, with traditional filled PCM waveforms.
+- New interface for Samples, Patterns, Device and every sheet: one ground color, thin lanes and one accent color. Choose System, Light, Dark or Onyx, and one of six dot colors, in Settings or the Appearance menu. Increase Contrast is supported.
+- New app and library icons, icons beside the section names, and a speaker beside the sample that is playing.
+- Sample previews start without the audio output delay when another preview ended less than 30 seconds ago.
 - CoreMIDI USB identification, full sample and pattern downloads, and recovery from premature SysEx terminators. The library covers 200 sample slots and 16 stored patterns.
 - Local audio conversion, sample editing, audition and pattern playback with pitch envelopes, hi cut, trigger delay, motion and stereo reverb. Save or reopen complete `.vlcspllib` libraries and compare them with the connected device.
 - Create a blank pattern, select its destination, name, active steps and ten sample assignments. Edit the grid and part parameters, with per-pattern undo and redo. Import Standard MIDI Files from a DAW using pitched sampler tracks, drum-note mapping, quantization or preserved timing and multiple consecutive pattern sections.
@@ -13,7 +16,10 @@
 
 ### Zmiany
 
-- Natywna aplikacja SwiftUI dla macOS 14 i nowszych, z systemem Facette, trybem jasnym, ciemnym i zwiększonym kontrastem oraz tradycyjnym wykresem fali PCM.
+- Natywna aplikacja SwiftUI dla macOS 14 i nowszych z tradycyjnym wykresem fali PCM.
+- Nowy interfejs ekranów Samples, Patterns i Device oraz wszystkich okien dialogowych: jednolite tło, cienkie linie i jeden kolor akcentu. W ustawieniach lub menu Appearance wybierzesz wygląd System, Light, Dark lub Onyx i jeden z sześciu kolorów kropek. Aplikacja obsługuje zwiększony kontrast.
+- Nowe ikony aplikacji i biblioteki, ikony przy nazwach sekcji oraz głośnik przy odtwarzanym samplu.
+- Odsłuch sampla zaczyna się bez opóźnienia wyjścia audio, jeśli poprzedni odsłuch zakończył się mniej niż 30 sekund wcześniej.
 - Identyfikacja przez USB MIDI, odczyt 200 slotów sampli i 16 patternów oraz odzyskiwanie danych po przedwczesnych znacznikach końca SysEx.
 - Lokalna konwersja i edycja sampli, odsłuch oraz odtwarzanie patternów z obwiedniami wysokości dźwięku, filtrem hi cut, opóźnieniem wyzwalania, automatyką motion i pogłosem stereo. Zapis i otwieranie pełnych bibliotek `.vlcspllib` oraz porównanie ich z urządzeniem.
 - Tworzenie pustych patternów z wyborem nazwy, slotu, liczby kroków i dziesięciu sampli. Edycja kroków i parametrów tracków z funkcją cofania i ponawiania. Import MIDI z DAW z mapowaniem ścieżek lub nut perkusyjnych, kwantyzacją lub zachowaniem timingu oraz podziałem na kolejne patterny.

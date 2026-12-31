@@ -1,7 +1,7 @@
 # VolcaDesk UI redesign spec ("Dots")
 
 Design reference: https://claude.ai/code/artifact/9ca13430-2335-4450-8b9c-c736bbd36c4d
-Reference images are in `docs/design/`: `patterns-dark.png`, `patterns-light.png`, `samples-dark.png`, `samples-light.png`, `device-dark.png`, `device-light.png`, `edit-sheet-dark.png`, `edit-sheet-light.png`, `icons.png`. They are exported at 2×: halve any pixel measurement taken from them to get points. All sizes in this spec are in points.
+Reference images are in [boards](boards), and the icon board is in [docs/design](../../design/README.md): `patterns-dark.png`, `patterns-light.png`, `samples-dark.png`, `samples-light.png`, `device-dark.png`, `device-light.png`, `edit-sheet-dark.png`, `edit-sheet-light.png`, `icons.png`. They are exported at 2×: halve any pixel measurement taken from them to get points. All sizes in this spec are in points.
 
 This spec replaces the current look of every screen. It does not change behaviour: MIDI, SysEx transfer, library file format, audio conversion and playback stay as they are. Where the spec and the reference boards disagree, the spec wins. Where the spec is silent, match the boards.
 
@@ -106,7 +106,7 @@ Left column (the selected sample):
 
 Right column:
 - Header row: a search field 220 pt wide drawn as an underline only (1 pt `faint`, 12 pt text, placeholder "Search samples or slot"); at the right `151 of 200 slots · 49 free` (12, `soft`) and an `Import audio` text button (12, 600).
-- One lane per occupied slot, fixed height 34 pt, the list scrolls. Lane contents:
+- One lane per occupied slot, fixed height 34 pt, the list scrolls. Its scrollbar sits in the window's side margin, never over the times. Lane contents:
   - Name column, 200 pt: slot number (mono 12, `soft`) and name.
   - Duration lane, flexible: a horizontal line from the column's left edge whose length is `duration ÷ longest duration in the library`, ending in a dot. Unselected: 1 pt line and 6 pt dot in `faint`. Selected: 2 pt line and 12 pt dot in `accent`.
   - Readout, 72 pt, right-aligned mono: `0.231 s`.

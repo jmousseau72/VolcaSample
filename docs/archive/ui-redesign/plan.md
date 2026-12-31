@@ -1,6 +1,6 @@
 # UI redesign: audit and plan
 
-Output of Prompt 0 in [ui-redesign-prompts.md](ui-redesign-prompts.md). The source of truth is [ui-redesign-spec.md](ui-redesign-spec.md). No source file changed in this step.
+Output of Prompt 0 in [prompts.md](prompts.md). The source of truth is [spec.md](spec.md). No source file changed in this step.
 
 **Scope:** the native macOS app in `macOS/Sources/VolcaDeskMac`. The Windows app (`src/`), the web player (`web/`) and `VolcaCore` are not touched.
 
@@ -71,7 +71,7 @@ Sections 1 and 2 describe the app before Prompt 1.
 - **App icon.** It is an Icon Composer document, because the asset catalog drops dark versions of Mac icons. It has no separate 16 and 32 pt drawings.
 - **Document icon.** Light only. macOS ignores a dark version inside an `.icns`, which settles question 11.
 - **KORG's Librarian** is the default owner of `.vlcspllib` where it is installed, so its icon shows there. Changing that priority is a behaviour change, so it was left alone.
-- [design/README.md](design/README.md) has the sources and the rebuild steps.
+- [docs/design/README.md](../../design/README.md) has the sources and the rebuild steps.
 
 ## 1. Current UI
 
@@ -241,16 +241,16 @@ Prompts 1 to 8 as written, one commit each on `ui-dots`, building and testing be
 
 | Checklist item | Result | Where |
 |---|---|---|
-| No hard-coded colour; both appearances render | Fixed | Colours exist only in [Theme.swift:11](../macOS/Sources/VolcaDeskMac/Theme.swift#L11). Settings had an unthemed form and a fixed width; it now uses tokens ([VolcaDeskApp.swift:149](../macOS/Sources/VolcaDeskMac/VolcaDeskApp.swift#L149)) |
-| One ground, edge to edge; no panels, cards, shadows or status bar | Pass | [LibraryWorkspace.swift:16](../macOS/Sources/VolcaDeskMac/LibraryWorkspace.swift#L16) |
-| One kind of thing is amber per screen | Pass | Hits [PatternLanes.swift:194](../macOS/Sources/VolcaDeskMac/PatternLanes.swift#L194), selected duration [SampleLibraryView.swift:363](../macOS/Sources/VolcaDeskMac/SampleLibraryView.swift#L363), trim handles [SampleEditorView.swift:177](../macOS/Sources/VolcaDeskMac/SampleEditorView.swift#L177) |
-| Connection state, slot counts and playback time appear once | Pass | Top row [TopBar.swift:9](../macOS/Sources/VolcaDeskMac/TopBar.swift#L9). Device also says Connected, because section 6 asks for it |
+| No hard-coded colour; both appearances render | Fixed | Colours exist only in [Theme.swift:11](../../../macOS/Sources/VolcaDeskMac/Theme.swift#L11). Settings had an unthemed form and a fixed width; it now uses tokens ([VolcaDeskApp.swift:149](../../../macOS/Sources/VolcaDeskMac/VolcaDeskApp.swift#L149)) |
+| One ground, edge to edge; no panels, cards, shadows or status bar | Pass | [LibraryWorkspace.swift:16](../../../macOS/Sources/VolcaDeskMac/LibraryWorkspace.swift#L16) |
+| One kind of thing is amber per screen | Pass | Hits [PatternLanes.swift:194](../../../macOS/Sources/VolcaDeskMac/PatternLanes.swift#L194), selected duration [SampleLibraryView.swift:363](../../../macOS/Sources/VolcaDeskMac/SampleLibraryView.swift#L363), trim handles [SampleEditorView.swift:177](../../../macOS/Sources/VolcaDeskMac/SampleEditorView.swift#L177) |
+| Connection state, slot counts and playback time appear once | Pass | Top row [TopBar.swift:9](../../../macOS/Sources/VolcaDeskMac/TopBar.swift#L9). Device also says Connected, because section 6 asks for it |
 | No readout is identical on every row | Pass | Rows show number, name and duration only |
-| Readouts mono and right-aligned; labels share a left edge | Pass | [SampleLibraryView.swift:336](../macOS/Sources/VolcaDeskMac/SampleLibraryView.swift#L336) |
-| Left column 220 pt; lanes share the same edges | Pass | [Layout.swift:19](../macOS/Sources/VolcaDeskMac/Layout.swift#L19) |
-| Four edit-sheet tracks of equal length | Pass | [SampleEditorView.swift:117](../macOS/Sources/VolcaDeskMac/SampleEditorView.swift#L117) |
+| Readouts mono and right-aligned; labels share a left edge | Pass | [SampleLibraryView.swift:336](../../../macOS/Sources/VolcaDeskMac/SampleLibraryView.swift#L336) |
+| Left column 220 pt; lanes share the same edges | Pass | [Layout.swift:19](../../../macOS/Sources/VolcaDeskMac/Layout.swift#L19) |
+| Four edit-sheet tracks of equal length | Pass | [SampleEditorView.swift:117](../../../macOS/Sources/VolcaDeskMac/SampleEditorView.swift#L117) |
 | Filled traditional waveforms | Pass | Seen on Samples and in the edit sheet |
-| Every control has a name, role and value; keyboard works | Fixed | Sliders had no slider role ([DotSlider.swift:61](../macOS/Sources/VolcaDeskMac/DotSlider.swift#L61)); search and number fields had no reliable name ([SampleLibraryView.swift:185](../macOS/Sources/VolcaDeskMac/SampleLibraryView.swift#L185)). Checked in the running app's accessibility tree, not by listening to VoiceOver |
+| Every control has a name, role and value; keyboard works | Fixed | Sliders had no slider role ([DotSlider.swift:61](../../../macOS/Sources/VolcaDeskMac/DotSlider.swift#L61)); search and number fields had no reliable name ([SampleLibraryView.swift:185](../../../macOS/Sources/VolcaDeskMac/SampleLibraryView.swift#L185)). Checked in the running app's accessibility tree, not by listening to VoiceOver |
 | Behaviour unchanged | Partly checked | 67 tests pass and the sheets were driven with simulated input. Import by dropping files, Replace, Send, Receive and Compare were not run |
 
 ### Also fixed
@@ -280,3 +280,8 @@ There are no animations, so Reduce Motion changes nothing. Increase Contrast was
 - **Onyx:** a near-black appearance beside System, Light and Dark. Tokens now read the theme from the view environment, so a change repaints open windows and sheets.
 - **Dot color:** Amber (default), Coral, Pink, Violet, Blue or Green, in Settings and the Appearance menu.
 - **Icons:** a waveform, a dot grid and piano keys beside Samples, Patterns and Device. A speaker shows beside a sample's name while it plays.
+- **Selection:** only the color changes. Selected names and tabs keep the same weight.
+- **Sample previews:** the row and its speaker are drawn before the sound starts. The audio output stays open for 30 seconds after a preview, so the next one starts without a delay. This changed playback code, with the owner's approval.
+- **Scrollbars:** they sit in the side margin on Samples and Device, clear of the values at the right edge.
+
+The redesign is complete and this file is archived. Line numbers in section 8 refer to the code at the time of the review.

@@ -1,6 +1,6 @@
 # VolcaDesk for macOS
 
-Native SwiftUI application targeting macOS 14 and later (version 0.1.0). VolcaDesk reads, edits, creates, imports, previews, saves, exports and transfers sample libraries and patterns for the KORG Volca Sample 2 over USB MIDI. It uses CoreMIDI for communication, AVFoundation for local audio, and its own light, dark and high-contrast theme.
+Native SwiftUI application targeting macOS 14 and later (version 0.1.0). VolcaDesk reads, edits, creates, imports, previews, saves, exports and transfers sample libraries and patterns for the KORG Volca Sample 2 over USB MIDI. It uses CoreMIDI for communication, AVFoundation for local audio, and its own theme, with System, Light, Dark and Onyx appearances and support for Increase Contrast.
 
 ## Run locally
 
@@ -57,13 +57,14 @@ Hardware and file validation: the complete 151-sample library was saved via the 
 
 ## Local audio previews
 
-- In **Samples**, selecting a sample with downloaded audio auditions it automatically. Turn off **Audition on select** to browse quietly. Use the play button or double-click an occupied sample to hear it again. The waveform playhead and time readout follow playback.
-- In **Patterns**, select a pattern and press **Play pattern** or double-click its row. Choose a preview tempo from 40 to 240 BPM (120 BPM by default) and enable or disable looping. The running step is highlighted in the pattern grid.
-- Both views share play, pause, resume, stop and volume controls. Press Space to toggle playback and Command+Period to stop.
+- In **Samples**, selecting a sample with downloaded audio auditions it automatically. Turn off **View → Audition on Select** to browse quietly. A speaker shows beside the name of the sample that is playing. Use the play button or double-click an occupied sample to hear it again. The waveform playhead and time readout follow playback.
+- In **Patterns**, select a pattern and press **Play** or choose **Play Pattern** in the context menu of its pad. Click the tempo to set it from 40 to 240 BPM (120 BPM by default) and enable or disable looping. A line in the pattern grid marks the running step.
+- Both views share play, pause, resume and stop. Volume and reverb are in **Playback → Preview Levels…**. Press Space to toggle playback and Command+Period to stop.
+- The audio output stays open for 30 seconds after a preview ends or pauses, so the next one starts without a delay. Stopping playback releases it at once.
 
 Previews render downloaded PCM locally through AVFoundation at 48 kHz stereo. The pattern mixer follows saved step hits, skipped steps, part mute, sample speed, pitch, level, pan, amplitude envelope, start and length, reverse, looping, motion and trigger delay.
 
-The mixer applies a bipolar pitch envelope on each note, a variable two-pole hi-cut filter on each voice, and a damped stereo digital reverb on parts whose Reverb flag is enabled. Speed, pitch intensity and hi-cut motion are interpolated across the four stored points per step. Pitch attack and decay motion are evaluated when each note starts. The **Reverb mix** slider sets the global wet/dry balance for preview playback, remembers the local preference, and affects only reverb-enabled parts. Reverb persists across loop boundaries and decays after a one-shot pattern finishes.
+The mixer applies a bipolar pitch envelope on each note, a variable two-pole hi-cut filter on each voice, and a damped stereo digital reverb on parts whose Reverb flag is enabled. Speed, pitch intensity and hi-cut motion are interpolated across the four stored points per step. Pitch attack and decay motion are evaluated when each note starts. The **Reverb** slider in **Preview Levels** sets the global wet/dry balance for preview playback, remembers the local preference, and affects only reverb-enabled parts. Reverb persists across loop boundaries and decays after a one-shot pattern finishes.
 
 The exact DSP curves are unpublished. The preview uses approximate pitch depth (up to two octaves in either direction), envelope timing, logarithmic filter cutoff and stereo reverb. Preview tempo and reverb mix are local settings. See the [KORG Volca Sample 2 owner's manual](https://cdn.korg.com/us/support/download/files/f1a4d55aaf79955cf400a28da7080a7f.pdf) for the hardware controls.
 
@@ -80,14 +81,14 @@ The effects tests verify pitch-rate changes in both directions, four-point motio
 
 ## Export MIDI files
 
-- In **Patterns**, select a pattern and choose **Export → MIDI Pattern & Parts…**. Select a destination and note mapping. Each new folder contains a standard MIDI format 1 file with a tempo/conductor track and ten named part tracks, and a **Parts** folder with ten standalone format 0 MIDI files. Choose **Batch MIDI Export…** in the File or pattern Export menu to create these sets for all 16 patterns (176 MIDI files).
+- In **Patterns**, select a pattern and choose **File → Export Pattern → MIDI Pattern & Parts…**. Select a destination and note mapping. Each new folder contains a standard MIDI format 1 file with a tempo/conductor track and ten named part tracks, and a **Parts** folder with ten standalone format 0 MIDI files. Choose **Batch MIDI Export…** in the File menu to create these sets for all 16 patterns (176 MIDI files).
 - **Sampler tracks** use channels 1–10, with MIDI note 60 as the root for a DAW sampler. Part speed and recorded speed motion at the onset determine the nearest semitone, part level and recorded level set note velocity (minimum 1), and pan is written as CC 10. The Volca's part-channel layout is documented in the [KORG multi-channel MIDI chart](https://cdn.korg.com/us/support/download/files/c19d48a599794ff64a25b553e951c2fb.pdf).
 - **Drum rack** uses channel 10 and fixed notes 36–45 for parts 1–10, retaining the rhythm and velocity for pad-based instruments. Both mappings name parts by sample slot and sample name and include the selected preview tempo, 4/4 time signature, active-step timing and trigger delay. Notes use sixteenth-note gates, shortened at the next trigger or sequence end. Muted parts produce empty tracks. Programmed triggers for unused sample slots remain editable MIDI notes.
 - MIDI encodes sequencer events at 960 ticks per quarter note, with the active steps compressed just as in WAV preview playback. Every part has the same end-of-track tick. An entirely skipped pattern exports a silent 16-step cycle. MIDI includes no sample audio, pitch envelope or audio DSP; use the WAV samples and stems for the rendered sound. The MIDI exporter only requires pattern and sample catalog metadata, and cancellation leaves previous exports intact.
 
 ## Import MIDI patterns
 
-1. Read or open a Volca library and select the destination in **Patterns**. Choose **Import MIDI…** (also available in the pattern row context menu), then select a Standard MIDI File exported from a DAW. Format 0 and 1 files with quarter-note tick division are supported, including running status. Embedded MIDI and SysEx messages are parsed or skipped locally and never transmitted.
+1. Read or open a Volca library and select the destination in **Patterns**. Choose **Import MIDI…** (in the File menu and the context menu of a pattern pad), then select a Standard MIDI File exported from a DAW. Format 0 and 1 files with quarter-note tick division are supported, including running status. Embedded MIDI and SysEx messages are parsed or skipped locally and never transmitted.
 2. Choose **Sampler tracks** to group notes by MIDI track and channel, including melodic note pitches. Choose **Drum notes** to map each track/channel/note combination to a separate Volca sound. Assign up to ten lanes to the ten parts, select occupied sample slots, and set the sampler root note (60 by default). The importer recognizes part and slot names produced by VolcaDesk's MIDI export.
 3. Choose **Preserve timing** for sub-step trigger delay, or **Quantize to 1/16** for straight sixteenths. Select the first 16-step section, starting destination slot, and number of consecutive sections to import. A long sequence can be imported in successive selections. The preview shows the first selected section and reports any collisions, omitted notes, timing adjustments or pitches beyond ±24 semitones. Conflicting triggers in a single part/step keep the highest-velocity note.
 4. The conversion replaces the selected pattern names, active steps, hits and recorded motion. Velocity, CC 10 pan, trigger delay and sampler pitch are encoded in the Volca's per-step motion data. Imported sections use the first destination's base part sound settings and the chosen sample assignments to keep their sound consistent. The importer uses the first MIDI tempo for local preview if requested. The hardware pattern contains no tempo map, note gates, pitch bend or arbitrary DAW automation.
@@ -133,7 +134,7 @@ The fingerprint hashes occupied sample slots in ascending order using their two-
 
 ## Design system
 
-`Sources/VolcaDeskMac/Theme.swift` holds every colour, type role, spacing step and line width, as set out in the [UI redesign spec](../docs/ui-redesign-spec.md). Views use these tokens and never raw values. The colours follow the Light and Dark appearances, and macOS Increase Contrast strengthens the quieter ones. The Appearance menu and Settings offer System, Light, Dark and Onyx (near-black), plus the dot color used for hits, the selected duration line and the trim handles.
+`Sources/VolcaDeskMac/Theme.swift` holds every colour, type role, spacing step and line width. The finished [redesign spec](../docs/archive/ui-redesign/README.md) is archived. Views use these tokens and never raw values. The colours follow the Light and Dark appearances, and macOS Increase Contrast strengthens the quieter ones. The Appearance menu and Settings offer System, Light, Dark and Onyx (near-black), plus the dot color used for hits, the selected duration line and the trim handles.
 
 Archivo, Inter and JetBrains Mono are bundled from `Sources/VolcaDeskMac/Resources/Fonts` with their SIL Open Font License files. If a font cannot be loaded, the matching system face is used.
 

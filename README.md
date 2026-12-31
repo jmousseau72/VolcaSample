@@ -1,6 +1,6 @@
 # VolcaDeskMac
 
-A native macOS sample librarian and pattern editor for the **KORG Volca Sample 2**, based on the open-source [VolcaDesk](https://github.com/SimonArrowhead/VolcaDesk) project. The Mac application uses SwiftUI, CoreMIDI and AVFoundation. Its look follows the [UI redesign spec](docs/ui-redesign-spec.md).
+A native macOS sample librarian and pattern editor for the **KORG Volca Sample 2**, based on the open-source [VolcaDesk](https://github.com/SimonArrowhead/VolcaDesk) project. The Mac application uses SwiftUI, CoreMIDI and AVFoundation. See [Design](#design) for how the interface is put together.
 
 ## macOS 0.1.0 development build
 
@@ -20,7 +20,7 @@ The Mac application targets macOS 14 and later, with System, Light, Dark and Ony
 
 ### Design
 
-The Mac interface follows the [UI redesign spec](docs/ui-redesign-spec.md): one ground colour, thin lanes in place of panels, and one accent color, amber by default, for one thing per screen. The boards are in [docs/design](docs/design/README.md), and every colour, font and spacing value lives in [Theme.swift](macOS/Sources/VolcaDeskMac/Theme.swift).
+The Mac interface has one ground color, thin lanes in place of panels, and one accent color, amber by default, for one thing per screen. Selecting something changes its color, never its weight. Every color, font and spacing value lives in [Theme.swift](macOS/Sources/VolcaDeskMac/Theme.swift). The app and document icons are described in [docs/design](docs/design/README.md), and the finished redesign's spec and boards are in the [archive](docs/archive/ui-redesign/README.md).
 
 ### Build and run on Mac
 
