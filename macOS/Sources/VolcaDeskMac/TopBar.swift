@@ -15,13 +15,12 @@ struct TopBar: View {
                 Button { workspace.section = item } label: {
                     HStack(spacing: Theme.Space.x8) {
                         Image(systemName: item.symbol)
-                            .font(.system(size: Theme.Layout.sectionIcon, weight: isCurrent ? .semibold : .regular))
+                            .font(.system(size: Theme.Layout.sectionIcon))
                             .accessibilityHidden(true)
                         Text(item.rawValue)
                     }
                 }
-                    .buttonStyle(TextButtonStyle(color: isCurrent ? Theme.ink : Theme.muted,
-                                                 role: isCurrent ? Theme.Text.bodyStrong : Theme.Text.body))
+                    .buttonStyle(TextButtonStyle(color: isCurrent ? Theme.ink : Theme.muted))
                     .accessibilityLabel(item.rawValue)
                     .accessibilityAddTraits(isCurrent ? .isSelected : [])
             }

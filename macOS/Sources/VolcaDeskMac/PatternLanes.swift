@@ -162,7 +162,7 @@ private struct PartLane: View, Equatable {
                 Text(slot).themeText(Theme.Text.readout)
                     .foregroundStyle(track.enabled ? Theme.soft : Theme.faint)
                     .frame(width: Theme.Layout.slotNumber, alignment: .leading)
-                HoverText(sampleName, role: isSelected ? Theme.Text.bodyStrong : Theme.Text.body,
+                HoverText(sampleName, role: Theme.Text.body,
                           color: nameColor)
                 Spacer(minLength: Theme.Space.x8)
             }

@@ -354,7 +354,7 @@ private struct SampleLane: View {
                     Text(String(format: "%03d", sample.id)).themeText(Theme.Text.readout).foregroundStyle(Theme.soft)
                         .frame(width: Theme.Layout.slotNumber, alignment: .leading)
                     Text(sample.isEmpty ? "Empty" : sample.name)
-                        .themeText(isSelected ? Theme.Text.bodyStrong : Theme.Text.body)
+                        .themeText(Theme.Text.body)
                         .lineLimit(1).help(sample.name)
                     if isPlaying {
                         Image(systemName: "speaker.wave.2.fill")

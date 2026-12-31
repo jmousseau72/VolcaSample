@@ -169,7 +169,7 @@ enum Theme {
         /// The title on Device and in sheets.
         static let titleSmall = TypeRole(.archivo, size: 28, line: 32, weight: 800, tracking: -0.02)
         static let body = TypeRole(.inter, size: 13, line: 20, weight: 400)
-        /// Selected or primary body text.
+        /// Primary buttons and headings. Never for selection, which changes only the color.
         static let bodyStrong = TypeRole(.inter, size: 13, line: 20, weight: 600)
         static let small = TypeRole(.inter, size: 12, line: 16, weight: 400)
         /// The one primary action set in small text.

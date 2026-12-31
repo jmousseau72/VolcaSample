@@ -50,7 +50,7 @@ Window traffic lights are the system's own; do not draw them.
 | Role | Face | Size / line | Weight | Notes |
 |---|---|---|---|---|
 | Title | Archivo | 32 / 36 | 800 | tracking −0.02em; 28 pt in the edit sheet and on Device |
-| Body, labels, buttons | Inter | 13 | 400; 600 for selected or primary | sentence case everywhere |
+| Body, labels, buttons | Inter | 13 | 400; 600 for primary buttons. Selection never changes the weight | sentence case everywhere |
 | Small | Inter | 12 | 400 | counts, hints, section labels |
 | Readout | JetBrains Mono | 12 | 500 | all numbers with units, slot numbers, timestamps; tabular |
 | Step number | JetBrains Mono | 11 | 500 | the 1–16 header only |
@@ -69,7 +69,7 @@ Units always follow a space: `0.231 s`, `14 KB`, `120 BPM`. Same decimals for th
 
 ## 3. Window shell (all screens)
 
-- **No sidebar.** Replace it with one top row, 28 pt high, inside the window's title-bar area: `Samples`, `Patterns`, `Device` as text buttons, 24 pt apart. Each has a 13 pt icon before its name in the same color: a waveform, a grid of dots and piano keys. Current section: `ink`, weight 600. Others: `muted`, weight 400. No underline, no background.
+- **No sidebar.** Replace it with one top row, 28 pt high, inside the window's title-bar area: `Samples`, `Patterns`, `Device` as text buttons, 24 pt apart. Each has a 13 pt icon before its name in the same color: a waveform, a grid of dots and piano keys. Current section: `ink`. Others: `muted`. The weight stays 400. No underline, no background.
 - **Right side of the same row** (12 pt text): a hollow 7 pt ring plus "Volca Sample 2 not connected" in `soft`; when connected, a filled ring and "Volca Sample 2 connected" in `ink`. Then `Receive` and `Send` text buttons: `faint` and disabled while disconnected, `ink` when connected.
 - This row is the only place connection state appears. Remove the sidebar device card, the bottom status bar and the unlabelled toolbar glyphs.
 - 36 pt below the row, every main screen is two columns: a **left column** 220 pt wide and a **right column** filling the rest, 48 pt apart.
@@ -86,7 +86,7 @@ Left column:
 
 Right column:
 - Header row: `Part` label (12, `soft`) over a 160 pt name column, then step numbers 1–16 in 16 equal columns. Numbers on beats 1, 5, 9, 13 are `ink`; the rest `soft`. Clicking a number skips or un-skips that step; a skipped step's number and its whole column drop to `faint` with a strike-through on the number.
-- Ten lanes, one per part. Name column: slot number (mono 12, `soft`) then the sample name. The selected part is `ink` 600; others `muted` 400. The name column is 160 pt and shows names in full where they fit; truncate with an ellipsis only beyond that, with the full name in a tooltip.
+- Ten lanes, one per part. Name column: slot number (mono 12, `soft`) then the sample name. The selected part is `ink`; others `muted`, all at weight 400. The name column is 160 pt and shows names in full where they fit; truncate with an ellipsis only beyond that, with the full name in a tooltip.
 - Each step is a cell the full column width and 36 pt high (the click target) with a centred dot:
   - off: 4 pt, `dot`
   - off, on a beat (steps 1, 5, 9, 13): 6 pt, `faint`
@@ -112,7 +112,7 @@ Right column:
   - Readout, 72 pt, right-aligned mono: `0.231 s`.
   - Level and speed appear as extra mono readouts before the duration readout **only** when they are not 100% and 1.00×.
   - A sample whose audio is missing shows `No audio` in `muted` in place of the duration line. There is no `Audio` column.
-- The selected lane has `ink` 600 text; others `muted`.
+- The selected lane has `ink` text; others `muted`. The weight stays 400.
 - The whole right column is the drop target for audio files. While a drag is over it, show a 1 pt `ink` outline around the column and replace the count text with "Drop to import · 49 free". There is no permanent drop band. Conversion details (31,250 Hz, 16-bit mono) move to the import progress message.
 - `Audition on select` and `Show empty slots` move to the View menu as checkable items.
 
@@ -167,7 +167,7 @@ These were on the old screens and have no drawn home yet. The defaults below are
 - Disabled: `faint` text, no outline change, not focusable.
 - Every dot, pad, pill and round button is a real control with an accessibility label ("Part 1, step 5, hit"), a role and a value. Step cells toggle with Space. Arrow keys move between steps and parts.
 - Minimum click target 24 × 24 pt; step cells are full column width × 36 pt.
-- Nothing is conveyed by colour alone: a hit is also larger; the selected lane is also bolder.
+- Nothing is conveyed by colour alone: a hit is also larger; the selected sample's line is also thicker, with a larger dot.
 - Respect Reduce Motion: no animated playhead easing, no dot scale animation.
 
 ## 11. Icons
