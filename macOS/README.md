@@ -36,7 +36,7 @@ Run the tests with `swift test --package-path macOS`. All 91 tests passed for th
 | Command+Z / Shift+Command+Z | Undo / redo the selected pattern edit, or the last song edit in **Song** |
 | Command+C / Command+V | Copy / paste a whole pattern in **Patterns** |
 | Left / Right, Up / Down, Home / End | Select a song section |
-| 0 to 9 | Add a pattern to the song by number, such as 7 or 12 |
+| 0 to 9 | Choose a pattern by number, such as 7 or 12, for the selected section or the end of the song |
 | Minus / Plus | Change the repeats of the selected section |
 | Option+arrow key | Move the selected section |
 | Delete | Remove the selected section |
@@ -84,7 +84,7 @@ The effects tests verify pitch-rate changes in both directions, four-point motio
 
 ## Arrange songs
 
-- **Song** shows each section as a dot with its pattern number, 16 to a row. The 16 rows hold the longest possible song. Choose a pattern pad or type its number to add it after the selected section. A circle on a pad marks a pattern that has hits. A section is one pattern and how often it repeats, from 1 to 64 times. A song holds up to 256 sections. Drag a section to move it. Its context menu can change its pattern, duplicate or remove it.
+- **Song** shows each section as a dot with its pattern number, 16 to a row. The 16 rows hold the longest possible song. Choose a pattern pad or type its number to add it to the end, at the **+**. Click a section first and the pad or number changes the pattern of that section instead. To insert, use the context menu of a pad. A circle on a pad marks a pattern that has hits. A section is one pattern and how often it repeats, from 1 to 64 times. A song holds up to 256 sections. Drag a section to move it. Its context menu can change its pattern, duplicate or remove it.
 - **Play** starts at the selected section. Selecting another one while the song plays or is paused moves the playhead there.
 - The song and **Patterns** share one tempo, from 40 to 240 BPM. It is saved with the song, and opening a song restores it. A skipped step takes no time, just as in Patterns, and a fully skipped pattern plays as 16 silent steps. Sounds ring on into the next section unless the part changes its sample there or is muted.
 - A song stores pattern slots, not copies. Editing a pattern changes every section that uses it.

@@ -108,18 +108,24 @@ struct SongView: View {
         Text(padCaption).themeText(Theme.Text.small).foregroundStyle(hoveredPad == nil || !typedDigit.isEmpty ? Theme.soft : Theme.ink)
             .lineLimit(1)
             .padding(.bottom, Theme.Space.x8)
-        PatternPad(patterns: library.patterns, selection: document.selectedIndex.map { song.sections[$0].patternID }, tooltip: { "Add \($0.displayName) after the selected section" },
-                   hint: "Adds the pattern to the song", marksUsed: true, hovered: $hoveredPad, select: document.add, menu: { pattern in
-                       Button("Add to Song") { document.add(pattern.id) }.disabled(!document.canAdd)
+        PatternPad(patterns: library.patterns, selection: document.selectedIndex.map { song.sections[$0].patternID }, tooltip: { padHelp($0) },
+                   hint: document.assignedIndex == nil ? "Adds the pattern to the end of the song" : "Sets the pattern of the selected section",
+                   marksUsed: true, hovered: $hoveredPad, select: document.choose, menu: { pattern in
+                       Button("Insert After Selected Section") { document.add(pattern.id) }.disabled(!document.canAdd || document.selectedIndex == nil)
                        Button("Show in Patterns") { show(pattern) }
                    })
-                   .disabled(!document.canAdd)
+                   .disabled(document.assignedIndex == nil && !document.canAdd)
+    }
+
+    private func padHelp(_ pattern: VolcaPattern) -> String {
+        document.assignedIndex.map { "Set section \($0 + 1) to \(pattern.displayName)" } ?? "Add \(pattern.displayName) to the end"
     }
 
     /// Above the pads: the number being typed, or the name of the pattern under the pointer.
     private var padCaption: String {
-        if !typedDigit.isEmpty { return "Add pattern \(typedDigit)_" }
-        guard let hoveredPad else { return "Add a pattern" }
+        let section = document.assignedIndex.map { "Set section \($0 + 1)" }
+        if !typedDigit.isEmpty { return "\(section ?? "Add pattern")\(section == nil ? "" : " to") \(typedDigit)_" }
+        guard let hoveredPad else { return section ?? "Add to the end" }
         return String(format: "%02d · %@", hoveredPad + 1, library.patterns[hoveredPad].displayName)
     }
 
@@ -173,7 +179,13 @@ struct SongView: View {
                         ForEach(0..<Self.columns, id: \.self) { column in
                             let index = row * Self.columns + column
                             if index < placements.count { sectionCell(placements[index], size: cell, dot: dot, total: total) }
-                            else { EmptyCell(size: cell, dot: dot) }
+                            else {
+                                EmptyCell(size: cell, dot: dot, isNext: index == placements.count, isActive: document.assignedIndex == nil) {
+                                    document.isAppending = true
+                                    typedDigit = ""
+                                    gridFocused = true
+                                }
+                            }
                         }
                     }
                     .frame(height: cell.height)
@@ -202,8 +214,12 @@ struct SongView: View {
                 case .upArrow: -Self.columns
                 default: Self.columns
                 }
-                guard let index = document.selectedIndex, (0..<count).contains(index + change) else { return .handled }
-                if press.modifiers.contains(.option) { document.moveSelection(by: change) } else { choose(index + change) }
+                guard let index = document.selectedIndex else { return .handled }
+                if press.modifiers.contains(.option) { document.moveSelection(by: change); return .handled }
+                // The place for the next section comes after the last one.
+                if index == count - 1, change == 1 { document.isAppending = true; typedDigit = "" }
+                else if index == count - 1, change == -1, document.isAppending { pick(index) }
+                else if (0..<count).contains(index + change) { pick(index + change) }
                 return .handled
             }
             .onKeyPress(characters: CharacterSet(charactersIn: "-+=")) { press in
@@ -223,13 +239,13 @@ struct SongView: View {
                 typedDigit = ""
                 return .handled
             }
-            .onKeyPress(.home) { choose(0); return .handled }
-            .onKeyPress(.end) { choose(count - 1); return .handled }
+            .onKeyPress(.home) { pick(0); return .handled }
+            .onKeyPress(.end) { pick(count - 1); return .handled }
             .onDeleteCommand(perform: document.removeSelection)
             .accessibilityHidden(true)
     }
 
-    /// Adds patterns by number, like dialling: 2 to 9 at once, 1 and 0 wait for a second digit.
+    /// Chooses patterns by number, like dialling: 2 to 9 at once, 1 and 0 wait for a second digit.
     private func type(_ digit: String) {
         if typedDigit.isEmpty, digit == "0" || digit == "1" { typedDigit = digit; return }
         addTyped(Int(typedDigit + digit) ?? 0)
@@ -237,8 +253,8 @@ struct SongView: View {
 
     private func addTyped(_ number: Int) {
         typedDigit = ""
-        guard library.patterns.indices.contains(number - 1), document.canAdd else { NSSound.beep(); return }
-        document.add(number - 1)
+        guard library.patterns.indices.contains(number - 1), document.assignedIndex != nil || document.canAdd else { NSSound.beep(); return }
+        document.choose(number - 1)
     }
 
     private func sectionCell(_ placement: Placement, size: CGSize, dot: CGFloat, total: Int) -> some View {
@@ -262,7 +278,7 @@ struct SongView: View {
             .contentShape(Rectangle())
             .help("\(placement.pattern.displayName), \(times), starts at \(start)")
             .onTapGesture(count: 2) { play(from: section) }
-            .simultaneousGesture(TapGesture().onEnded { choose(placement.index); gridFocused = true })
+            .simultaneousGesture(TapGesture().onEnded { pick(placement.index); gridFocused = true })
             .draggable(section.id.uuidString)
             .dropDestination(for: String.self) { items, _ in
                 guard let id = items.first.flatMap(UUID.init), song.sections.contains(where: { $0.id == id }) else { return false }
@@ -277,7 +293,7 @@ struct SongView: View {
             .accessibilityLabel("Section \(placement.index + 1), pattern \(section.patternID + 1), \(placement.pattern.displayName)")
             .accessibilityValue("\(times), starts at \(start)")
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { choose(placement.index) }
+            .accessibilityAction { pick(placement.index) }
             .accessibilityAction(named: "Play from Here") { play(from: section) }
             .accessibilityAction(named: "Move Back") { document.move(section.id, to: placement.index - 1) }
             .accessibilityAction(named: "Move Forward") { document.move(section.id, to: placement.index + 1) }
@@ -303,6 +319,13 @@ struct SongView: View {
     private func setRepeats(_ section: VolcaSong.Section, _ repeats: Int) {
         guard VolcaSong.Section.repeatRange.contains(repeats) else { return }
         document.update(section.id) { $0.repeats = repeats }
+    }
+
+    /// Picks a section in the grid, so that the next chosen pattern goes to it.
+    private func pick(_ index: Int) {
+        document.isAppending = false
+        typedDigit = ""
+        choose(index)
     }
 
     /// Selects a section and takes the playhead there.
@@ -353,7 +376,7 @@ struct SongView: View {
 }
 
 /// One section: its pattern number in a dot, then its repeats. The colored one
-/// is where the song is. The next pattern goes in after it.
+/// is where the song is.
 private struct SectionCell: View, Equatable {
     let number: Int
     let repeats: Int
@@ -411,15 +434,31 @@ private struct LapRing: View {
     }
 }
 
-/// A place in the grid with no section yet.
+/// A place in the grid with no section yet. Any of them picks the end of the song,
+/// where a plus sign marks the place of the next section.
 private struct EmptyCell: View {
     let size: CGSize
     let dot: CGFloat
+    let isNext: Bool
+    /// The next chosen pattern goes here.
+    let isActive: Bool
+    let pick: () -> Void
 
     var body: some View {
-        Circle().fill(Theme.dot).frame(width: Theme.Layout.offDot, height: Theme.Layout.offDot).frame(width: dot)
-            .frame(width: size.width, height: size.height, alignment: .leading)
-            .accessibilityHidden(true)
+        Group {
+            if isNext { Text("+").themeText(Theme.Text.readout).foregroundStyle(isActive ? Theme.ink : Theme.soft) }
+            else { Circle().fill(Theme.dot).frame(width: Theme.Layout.offDot, height: Theme.Layout.offDot) }
+        }
+        .frame(width: dot)
+        .frame(width: size.width, height: size.height, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: pick)
+        .help(isNext ? "Add patterns here" : "")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Add at the end")
+        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, pick)
+        .accessibilityHidden(!isNext)
     }
 }
 

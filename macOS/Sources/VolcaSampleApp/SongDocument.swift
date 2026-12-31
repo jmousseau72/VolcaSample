@@ -13,6 +13,8 @@ final class SongDocument: ObservableObject {
     @Published var selection: VolcaSong.Section.ID? {
         didSet { if selection != oldValue { lastAdded = nil } }
     }
+    /// Whether a chosen pattern is added at the end, rather than given to the selected section.
+    @Published var isAppending = true
     /// True while a song plays or is paused. The marker then stays with the playback.
     var isFollowingPlayback = false
     /// The last pattern added while following, so that the next one goes after it.
@@ -100,6 +102,16 @@ final class SongDocument: ObservableObject {
         nameDraft = nil
         song = next
         if selectedIndex == nil { select(index) }
+    }
+
+    /// The section that takes the next chosen pattern. Nil when it is added at the end.
+    var assignedIndex: Int? { isAppending ? nil : selectedIndex }
+
+    /// Gives the pattern to the section picked in the grid, or adds it at the end.
+    func choose(_ patternID: Int) {
+        if let assignedIndex { update(song.sections[assignedIndex].id) { $0.patternID = patternID }; return }
+        isAppending = true
+        insert(VolcaSong.Section(patternID: patternID), at: song.sections.count)
     }
 
     /// Adds a pattern after the selected section, or at the end.
@@ -197,6 +209,7 @@ final class SongDocument: ObservableObject {
         notice = nil
         undoStack = []
         redoStack = []
+        isAppending = true
         select(0)
     }
 
