@@ -1,6 +1,6 @@
 # Verify a download or compare a rebuild
 
-These instructions cover the upstream Windows installer and portable ZIP. VolcaDeskMac builds a local `.app` bundle using Xcode and `macOS/build-app.sh`. See the [native macOS build instructions](../docs/BUILD.md#build-the-native-macos-app).
+These instructions cover the upstream Windows installer and portable ZIP. VolcaSample builds a local `.app` bundle using Xcode and `macOS/build-app.sh`. See the [native macOS build instructions](../docs/BUILD.md#build-the-native-macos-app).
 
 Download `SHA256SUMS.txt` from the trusted release alongside the installer or portable ZIP. Before running or extracting anything, run the matching command in PowerShell in your download folder. Substitute your release version.
 
