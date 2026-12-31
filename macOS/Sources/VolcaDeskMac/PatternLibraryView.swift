@@ -86,7 +86,7 @@ struct PatternLibraryView: View {
             .disabled((selected?.activeSteps ?? 0) == 0)
             // Space belongs to the step under the cursor while the lanes have focus.
             .keyboardShortcut(lanesFocused || editingTempo ? nil : KeyboardShortcut(.space, modifiers: []))
-            .popover(isPresented: $workspace.showsPreviewLevels, arrowEdge: .bottom) { PreviewLevels(player: player) }
+            .popover(isPresented: $workspace.showsPreviewLevels, arrowEdge: .trailing) { PreviewLevels(player: player) }
             TempoReadout(tempo: $player.tempo, isEditing: $editingTempo)
             Spacer(minLength: 0)
             Button("Loop") { player.loopPattern.toggle() }

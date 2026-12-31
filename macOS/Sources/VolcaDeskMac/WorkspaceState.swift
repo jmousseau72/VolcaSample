@@ -32,6 +32,14 @@ final class WorkspaceState: ObservableObject {
         self.request = request
     }
 
+    /// A closing menu also closes a popover opened in the same moment, so wait for it.
+    func openPreviewLevels() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            showsPreviewLevels = true
+        }
+    }
+
     /// Pattern history belongs to the Patterns screen. Everywhere else, and in
     /// any text field, undo goes to whatever is being edited.
     func undo(redo: Bool, connection: MIDIConnection) {

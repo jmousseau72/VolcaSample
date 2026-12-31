@@ -106,6 +106,7 @@ struct PillButtonStyle: ButtonStyle {
     enum Kind { case outline, filled, off }
     var kind = Kind.outline
     var height = Theme.Layout.pill
+    var padding = Theme.Space.x12
     var role = Theme.Text.body
 
     func makeBody(configuration: Configuration) -> some View {
@@ -124,7 +125,7 @@ struct PillButtonStyle: ButtonStyle {
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(!isEnabled ? Theme.faint : style.kind == .filled ? Theme.bg : style.kind == .off && !isHovered ? Theme.muted : Theme.ink)
-                .padding(.horizontal, Theme.Space.x12)
+                .padding(.horizontal, style.padding)
                 .frame(height: style.height)
                 .background { if style.kind == .filled && isEnabled { Capsule().fill(Theme.ink) } }
                 .overlay { Capsule().strokeBorder(style.kind == .outline ? Theme.faint : style.kind == .off || !isEnabled ? Theme.line : Theme.ink, lineWidth: Theme.Stroke.rule) }

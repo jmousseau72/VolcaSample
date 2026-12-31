@@ -61,6 +61,8 @@ enum Theme {
     enum Layout {
         static let windowMinimum = CGSize(width: 900, height: 600)
         static let windowDefault = CGSize(width: 1120, height: 640)
+        /// The system title bar, which the content extends under.
+        static let titleBar: CGFloat = 52
         static let side: CGFloat = 40
         /// Centres the top row on the system traffic lights.
         static let topRowInset: CGFloat = 12
@@ -72,6 +74,8 @@ enum Theme {
         static let headerRow: CGFloat = 28
         static let playButton: CGFloat = 44
         static let pill: CGFloat = 28
+        static let primaryPill: CGFloat = 32
+        static let deviceLane: CGFloat = 48
         static let target: CGFloat = 24
         static let statusRing: CGFloat = 7
         static let progress: CGFloat = 160

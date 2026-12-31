@@ -79,7 +79,7 @@ struct SampleLibraryView: View {
             }
             .disabled(selected?.hasAudio != true)
             .keyboardShortcut(focus == .search ? nil : KeyboardShortcut(.space, modifiers: []))
-            .popover(isPresented: $workspace.showsPreviewLevels, arrowEdge: .bottom) { PreviewLevels(player: player) }
+            .popover(isPresented: $workspace.showsPreviewLevels, arrowEdge: .trailing) { PreviewLevels(player: player) }
             Text(String(format: "%.3f / %.3f s", currentPreview?.elapsed ?? 0, selected?.duration ?? 0))
                 .themeText(Theme.Text.readout).foregroundStyle(Theme.muted)
                 .accessibilityLabel("Playback time")

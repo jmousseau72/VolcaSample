@@ -128,7 +128,7 @@ struct VolcaDeskApp: App {
                 Button("Stop Preview") { player.stop() }
                     .keyboardShortcut(".", modifiers: .command)
                     .disabled(player.playhead.state == .stopped)
-                Button("Preview Levels…") { workspace.showsPreviewLevels = true }
+                Button("Preview Levels…") { workspace.openPreviewLevels() }
                     .disabled(connection.library == nil || workspace.section == .device)
             }
             CommandMenu("Appearance") {

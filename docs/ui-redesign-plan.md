@@ -20,7 +20,11 @@ The tests cover `VolcaCore` only. Nothing tests the views, so each step also nee
 |---|---|
 | Prompt 0: audit | Done |
 | Prompt 1: tokens and fonts | Done. See the notes below |
-| Prompts 2 to 8 | Not started |
+| Prompt 2: window shell | Done |
+| Prompt 3: Patterns | Done |
+| Prompt 4: Samples | Done |
+| Prompt 5: Device | Done |
+| Prompts 6 to 8: edit sheet, icons, review | Not started |
 
 Sections 1 and 2 describe the app before Prompt 1.
 
@@ -33,6 +37,17 @@ Sections 1 and 2 describe the app before Prompt 1.
 - **Left in the views.** Frame widths and heights of the current layouts, because Prompts 2 to 6 replace those layouts.
 - **Still system-drawn.** Sidebar and table backgrounds, bordered buttons, checkboxes, sliders, steppers and pickers. macOS tints some of these with the wallpaper colour.
 - **Not checked on screen.** Increase Contrast, and the Import MIDI and Rename sheets.
+
+### Notes from Prompts 2 to 5
+
+- **Status line.** One line fits in the gap under the top row, so nothing below moves. Two or more at once push the screen down.
+- **Sample lanes are 34 pt**, as the spec says. The board draws them at about 45 pt.
+- **Traffic lights** stay in the system position, so the top row sits slightly higher than on the boards.
+- **Placed as accepted:** exports, New Pattern and Import MIDI in the File menu and context menus; undo and redo in Edit; audition and empty slots in View; Stop and preview levels (volume and reverb) in Playback; mute in the part popover and the part's context menu.
+- **Keyboard on Patterns.** Arrow keys move over steps, part names and step numbers. Space toggles there and plays everywhere else.
+- **Old styling left:** the edit, New Pattern, Import MIDI and Rename sheets. Frame sizes in those files are still hard-coded.
+- **Checked off-screen only,** with made-up state: disconnected, staged, sending and error displays. Nothing was sent to a Volca.
+- **Not checked:** dropping audio files, Increase Contrast, VoiceOver.
 
 ## 1. Current UI
 

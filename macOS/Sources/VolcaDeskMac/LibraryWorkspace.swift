@@ -13,9 +13,9 @@ struct LibraryWorkspace: View {
             StatusLane(connection: connection, player: player, workspace: workspace)
             screen.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: Theme.Layout.windowMinimum.width, minHeight: Theme.Layout.windowMinimum.height)
         .themeGround()
         .ignoresSafeArea(.container, edges: .top)
+        .frame(minWidth: Theme.Layout.windowMinimum.width, minHeight: Theme.Layout.windowMinimum.height - Theme.Layout.titleBar)
         .background(WindowSetup(title: windowTitle, isEdited: connection.hasUnsavedChanges))
         .onChange(of: workspace.section) { _, _ in player.stop() }
         .onChange(of: connection.readProgress != nil) { _, reading in
@@ -48,7 +48,7 @@ struct LibraryWorkspace: View {
     private var screen: some View {
         switch workspace.section {
         case .device:
-            ConnectionView(connection: connection)
+            DeviceView(connection: connection)
         case .samples:
             if connection.library != nil { SampleLibraryView(connection: connection, player: player, workspace: workspace) }
             else { emptyLibrary }
