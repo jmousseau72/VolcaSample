@@ -304,6 +304,11 @@ struct SampleLibraryView: View {
     /// second, so the row and its speaker are drawn first and the sound starts a frame later.
     private func begin(_ sample: VolcaSample, start: @escaping () -> Void) {
         startTask?.cancel()
+        if player.isOutputOpen {
+            starting = nil
+            start()
+            return
+        }
         starting = sample.id
         startTask = Task {
             try? await Task.sleep(for: .milliseconds(20))

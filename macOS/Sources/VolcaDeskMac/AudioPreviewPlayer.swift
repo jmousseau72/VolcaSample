@@ -70,7 +70,10 @@ final class AudioPreviewPlayer: ObservableObject {
     private var engine: AVAudioEngine?
     private var source: AVAudioSourceNode?
     private var timer: Timer?
-    private var drainAt: Date?
+    private var idleTimer: Timer?
+    /// How long the output stays open after a preview ends or pauses. Opening it
+    /// takes about a tenth of a second, which is heard as a late start.
+    private static let idleSeconds: TimeInterval = 30
     private var configurationObserver: NSObjectProtocol?
 
     init() {
@@ -80,8 +83,12 @@ final class AudioPreviewPlayer: ObservableObject {
         mixer.change { $0.reverbMix = reverbMix }
     }
 
+    /// Whether the next preview can start without opening the audio output.
+    var isOutputOpen: Bool { engine?.isRunning == true }
+
     deinit {
         timer?.invalidate()
+        idleTimer?.invalidate()
         if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
         engine?.stop()
     }
@@ -148,7 +155,8 @@ final class AudioPreviewPlayer: ObservableObject {
         do {
             try openOutput()
             guard mixer.change({ $0.play() }) else { return }
-            drainAt = nil
+            idleTimer?.invalidate()
+            idleTimer = nil
             refreshPlayhead()
             if timer == nil {
                 let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
@@ -181,7 +189,9 @@ final class AudioPreviewPlayer: ObservableObject {
                                                                        object: engine, queue: .main) { [weak self, weak engine] _ in
             Task { @MainActor in
                 guard self?.engine === engine else { return }
-                self?.fail("Audio output changed. Press Play to preview again.")
+                // With nothing playing, the next preview simply opens the new output.
+                if self?.playhead.state == .playing { self?.fail("Audio output changed. Press Play to preview again.") }
+                else { self?.closeOutput() }
             }
         }
     }
@@ -200,20 +210,29 @@ final class AudioPreviewPlayer: ObservableObject {
 
     private func tick() {
         refreshPlayhead(stepChangesOnly: true)
-        if playhead.state == .playing {
-            drainAt = nil
-        } else if drainAt == nil {
-            // Let the device play queued frames before releasing the output.
-            drainAt = Date().addingTimeInterval(0.2)
-        } else if let drainAt, Date() >= drainAt {
-            closeOutput()
+        if playhead.state != .playing { waitForNextPreview() }
+    }
+
+    /// Keeps the silent output open for a while, then releases it. stop() releases it at once.
+    private func waitForNextPreview() {
+        timer?.invalidate()
+        timer = nil
+        guard idleTimer == nil else { return }
+        let idleTimer = Timer(timeInterval: Self.idleSeconds, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.playhead.state != .playing else { return }
+                self.closeOutput()
+            }
         }
+        self.idleTimer = idleTimer
+        RunLoop.main.add(idleTimer, forMode: .common)
     }
 
     private func closeOutput() {
         timer?.invalidate()
         timer = nil
-        drainAt = nil
+        idleTimer?.invalidate()
+        idleTimer = nil
         if let configurationObserver {
             NotificationCenter.default.removeObserver(configurationObserver)
             self.configurationObserver = nil
