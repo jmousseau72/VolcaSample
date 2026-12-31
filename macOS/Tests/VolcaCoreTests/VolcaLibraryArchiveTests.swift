@@ -47,6 +47,24 @@ final class VolcaLibraryArchiveTests: XCTestCase {
         XCTAssertTrue(try VolcaLibraryArchive.read(from: url).sameContents(as: edited))
     }
 
+    func testLibraryIDSurvivesEditsAndLeavesCommentsAlone() throws {
+        let first = try library()
+        // A file without an ID always gets the same one.
+        XCTAssertEqual(first.libraryID, try library().libraryID)
+        XCTAssertNotEqual(try VolcaLibrary.empty().libraryID, try VolcaLibrary.empty().libraryID)
+        var edit = PatternEdit(first.patterns[0])
+        try edit.rename("Changed")
+        let edited = first.replacingPattern(try edit.pattern()).replacingSample(try .empty(slot: 199))
+        XCTAssertEqual(edited.libraryID, first.libraryID)
+        for comment in [nil, "Mine", "Two words "] {
+            let commented = VolcaLibrary(samples: edited.samples, patterns: edited.patterns, sampleNotes: edited.sampleNotes,
+                                         patternComments: comment.map { [0: $0] } ?? [:], libraryID: edited.libraryID)
+            let loaded = try VolcaLibraryArchive.decode(VolcaLibraryArchive.encode(commented))
+            XCTAssertEqual(loaded.libraryID, first.libraryID)
+            XCTAssertEqual(loaded.patternComments[0], comment)
+        }
+    }
+
     func testRejectsIncompleteLibraryAndDamagedArchive() throws {
         let source = try library()
         let missing = VolcaSample(id: 0, header: source.samples[0].header, audioError: "Missing")

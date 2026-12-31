@@ -9,7 +9,7 @@
 | `AppIcon.icon` | the app icon in light and dark on macOS 26 and later | edit its SVG files and `icon.json` directly, or open it in Icon Composer |
 | `AppIcon.icns` | app icon file for tools that read `.icns` | `icon-src/app-light.svg`, `app-32-light.svg`, `app-16-light.svg` |
 | `Library.icns` | `.vlcspllib` documents | `icon-src/library-light.svg`, `library-32-light.svg`, `library-16-light.svg` |
-| `Song.icns` | `.volcasong` and older `.vdsong` documents | `icon-src/song-light.svg`, `song-32-light.svg`, `song-16-light.svg` |
+| `SongFile.icns` | `.volcasong` and older `.vdsong` documents | `icon-src/song-light.svg`, `song-32-light.svg`, `song-16-light.svg` |
 
 The dark SVG files in `icon-src` record the board's dark versions. No build step uses them: macOS shows no dark version of an `.icns` file.
 

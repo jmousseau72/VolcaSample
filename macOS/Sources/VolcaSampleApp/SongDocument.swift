@@ -18,12 +18,14 @@ final class SongDocument: ObservableObject {
     /// The last pattern added while following, so that the next one goes after it.
     private var lastAdded: VolcaSong.Section.ID?
     @Published var error: String?
-    /// The patterns this song uses have other names in the open library.
+    /// The open library is not the one this song was made with.
     @Published var notice: String?
     @Published private var saved: VolcaSong
     @Published private var undoStack: [VolcaSong] = []
     @Published private var redoStack: [VolcaSong] = []
     private var contents: VolcaSongFile.Contents?
+    /// The open library's file name, kept in the song so that a warning can name it.
+    var libraryName: String?
 
     static let fileType = UTType(exportedAs: "com.jmousseau.volcasample.song", conformingTo: .json)
 
@@ -167,9 +169,10 @@ final class SongDocument: ObservableObject {
             guard await confirmReplacement(action: "Open Song", library: library) else { return }
             do {
                 let loaded = try VolcaSongFile.read(from: url)
+                if let library, let warning = loaded.warning(for: library), !confirmOtherLibrary(loaded.song, warning) { return }
                 replace(with: loaded.song, url: url)
                 contents = loaded
-                checkPatternNames(in: library)
+                checkLibrary(library)
                 opened()
             } catch { self.error = error.localizedDescription }
         }
@@ -188,11 +191,18 @@ final class SongDocument: ObservableObject {
     }
 
     /// Sections only hold slot numbers, so say when another library gives them other patterns.
-    func checkPatternNames(in library: VolcaLibrary?) {
-        guard let library, let contents else { notice = nil; return }
-        let slots = contents.renamedPatterns(in: library.patterns).map { String(format: "%02d", $0 + 1) }
-        notice = slots.isEmpty ? nil
-            : "This library has other names for pattern\(slots.count == 1 ? "" : "s") \(slots.joined(separator: ", ")). The song may have been made with another library."
+    func checkLibrary(_ library: VolcaLibrary?) {
+        notice = library.flatMap { contents?.warning(for: $0) }
+    }
+
+    private func confirmOtherLibrary(_ song: VolcaSong, _ warning: String) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Open “\(song.displayName)” with this library?"
+        alert.informativeText = warning + " To hear it as it was made, cancel and open its library first."
+        alert.addButton(withTitle: "Open Anyway")
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     @discardableResult
@@ -213,7 +223,7 @@ final class SongDocument: ObservableObject {
             url = VolcaSongFile.isSong(selected) ? selected : selected.appendingPathExtension(VolcaSongFile.fileExtension)
         }
         do {
-            try VolcaSongFile.write(song, patterns: library.patterns, to: url)
+            try VolcaSongFile.write(song, library: library, libraryName: libraryName, to: url)
             contents = try VolcaSongFile.read(from: url)
             fileURL = url
             saved = song
@@ -231,7 +241,7 @@ final class SongDocument: ObservableObject {
         var songs: [LibraryBackup.Song] = []
         if !open.sections.isEmpty {
             songs.append(.init(fileName: fileURL?.deletingPathExtension().lastPathComponent ?? open.displayName,
-                               data: try VolcaSongFile.encode(open, patterns: library.patterns), rendered: open))
+                               data: try VolcaSongFile.encode(open, library: library, libraryName: libraryName), rendered: open))
         }
         let folders = Set([libraryURL, fileURL].compactMap { $0?.deletingLastPathComponent().standardizedFileURL })
         for folder in folders.sorted(by: { $0.path < $1.path }) {
@@ -239,7 +249,7 @@ final class SongDocument: ObservableObject {
             for url in files.sorted(by: { $0.path < $1.path }) where VolcaSongFile.isSong(url) {
                 if !open.sections.isEmpty, url.standardizedFileURL == fileURL?.standardizedFileURL { continue }
                 // Something else that only has the extension is not a song.
-                if let song = try? LibraryBackup.Song(contentsOf: url, patterns: library.patterns) { songs.append(song) }
+                if let song = try? LibraryBackup.Song(contentsOf: url, library: library) { songs.append(song) }
             }
         }
         return songs

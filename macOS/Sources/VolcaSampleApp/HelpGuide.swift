@@ -202,7 +202,7 @@ struct HelpTopic: Identifiable {
             Group("Song files", [
                 Entry("Save Song", "⌥⌘S saves the order, repeats, tempo and name as a .volcasong file. Save Library is separate."),
                 Entry("Keep both files", "A song does not contain its patterns or samples. Save the library as well, and open both to carry on."),
-                Entry("Another library", "If the open library has other pattern names than when the song was saved, a message says which."),
+                Entry("Another library", "A song remembers the library it was saved with. Opening it with another one shows a warning, and you can cancel or open it anyway. Saving it then ties it to the open library. Copies made with Save Library As count as the same library."),
             ]),
         ]),
         HelpTopic("Export", "All exports are in the File menu and use the library as it is now, including changes you have not sent.", [

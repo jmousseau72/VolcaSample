@@ -51,7 +51,7 @@ The complete guide is in the app, under **Help → VolcaSample Help** (Command+?
 
 ### Validation
 
-The Mac test suite passes 88 automated tests. Physical Volca Sample 2 checks verified complete reads of 150 and 151 occupied samples, conversion and sample uploads, library round trips, and exact pattern upload/readback for edited, MIDI-imported and newly created sequences. Temporary diagnostic writes were restored and independently checked against their original device data. See [testing and hardware results](docs/TESTING.md#native-macos-validation).
+The Mac test suite passes 89 automated tests. Physical Volca Sample 2 checks verified complete reads of 150 and 151 occupied samples, conversion and sample uploads, library round trips, and exact pattern upload/readback for edited, MIDI-imported and newly created sequences. Temporary diagnostic writes were restored and independently checked against their original device data. See [testing and hardware results](docs/TESTING.md#native-macos-validation).
 
 ## Original Windows and Web editions
 

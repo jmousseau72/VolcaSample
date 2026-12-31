@@ -33,7 +33,7 @@ public enum VolcaLibraryArchive {
         let data = try encode(library)
         // Verify the entire serialized library before committing it atomically to disk.
         let roundTrip = try decode(data)
-        guard library.sameContents(as: roundTrip) else { throw VolcaLibraryArchiveError.invalid("Saved library verification failed.") }
+        guard library.sameContents(as: roundTrip), library.libraryID == roundTrip.libraryID else { throw VolcaLibraryArchiveError.invalid("Saved library verification failed.") }
         try data.write(to: url, options: .atomic)
     }
 
@@ -48,7 +48,7 @@ public enum VolcaLibraryArchive {
             let binary = Data(pattern.raw)
             let key = programKey(pattern.id)
             let metadata = XMLElement(name: "ProgramInformation")
-            addFields([("Name", pattern.name), ("Comment", library.patternComments[pattern.id] ?? ""), ("MD5", checksum(binary))], to: metadata)
+            addFields([("Name", pattern.name), ("Comment", comment(library, pattern.id)), ("MD5", checksum(binary))], to: metadata)
             entries.append(.init(name: key + "_bin", data: binary))
             entries.append(.init(name: key + "_info", data: xml(metadata)))
             addManifestItem(type: "Program", key: key, to: contents)
@@ -91,6 +91,7 @@ public enum VolcaLibraryArchive {
         var patterns: [VolcaPattern] = []
         var notes: [Int: VolcaLibrary.SampleNotes] = [:]
         var comments: [Int: String] = [:]
+        var libraryID: String?
         var totalBytes = 0
         for (index, item) in sampleItems.enumerated() {
             try Task.checkCancellation()
@@ -126,10 +127,26 @@ public enum VolcaLibraryArchive {
                 throw VolcaLibraryArchiveError.invalid("Invalid pattern checksum in slot \(index + 1).")
             }
             patterns.append(try VolcaPattern(id: index, raw: Array(binary)))
-            if let comment = meta.elements(forName: "Comment").first?.stringValue, !comment.isEmpty { comments[index] = comment }
+            var comment = meta.elements(forName: "Comment").first?.stringValue ?? ""
+            if index == 0, let tag = comment.range(of: idTag + "[0-9A-F]{12}$", options: .regularExpression) {
+                libraryID = String(comment[tag].suffix(12))
+                comment = String(comment[..<tag.lowerBound])
+                if comment.hasSuffix(" ") { comment.removeLast() }
+            }
+            if !comment.isEmpty { comments[index] = comment }
         }
         guard files.count == 233 + samples.filter({ !$0.isEmpty }).count else { throw VolcaLibraryArchiveError.invalid("Unexpected library contents.") }
-        return VolcaLibrary(samples: samples, patterns: patterns, sampleNotes: notes, patternComments: comments)
+        return VolcaLibrary(samples: samples, patterns: patterns, sampleNotes: notes, patternComments: comments, libraryID: libraryID)
+    }
+
+    /// The library's ID ends the first pattern's comment. KORG's format has no field for one,
+    /// and a comment is free text that its librarian and VolcaDesk accept.
+    private static let idTag = "VolcaSample ID "
+
+    private static func comment(_ library: VolcaLibrary, _ index: Int) -> String {
+        let comment = library.patternComments[index] ?? ""
+        guard index == 0 else { return comment }
+        return comment + (comment.isEmpty ? "" : " ") + idTag + library.libraryID
     }
 
     private static func sampleKey(_ index: Int) -> String { String(format: "Smpl_%03d.smpl", index) }

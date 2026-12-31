@@ -30,8 +30,11 @@ struct LibraryWorkspace: View {
         }
         .onChange(of: connection.library?.readAt) { _, _ in
             player.stop()
-            song.checkPatternNames(in: connection.library)
+            song.checkLibrary(connection.library)
             if connection.library == nil || (connection.requiresDeviceComparison && workspace.section != .song) { workspace.section = .samples }
+        }
+        .onChange(of: connection.libraryFileURL, initial: true) { _, url in
+            song.libraryName = url?.deletingPathExtension().lastPathComponent
         }
         .onChange(of: connection.fileOperation != nil) { _, busy in
             if busy && !connection.isExportingFiles { player.stop() }

@@ -297,7 +297,7 @@ final class VolcaSongTests: XCTestCase {
     func testSongFilesRoundTripAndNoticeAnotherLibrary() throws {
         let (song, library) = try arrangement()
         let url = try temporaryFolder().appendingPathComponent("song.volcasong")
-        try VolcaSongFile.write(song, patterns: library.patterns, to: url)
+        try VolcaSongFile.write(song, library: library, libraryName: "Set", to: url)
         let contents = try VolcaSongFile.read(from: url)
         XCTAssertEqual(contents.song.name, song.name)
         XCTAssertEqual(contents.song.tempo, song.tempo)
@@ -306,6 +306,11 @@ final class VolcaSongTests: XCTestCase {
         var renamed = PatternEdit(library.patterns[1])
         try renamed.rename("Other")
         XCTAssertEqual(contents.renamedPatterns(in: try library.replacingPattern(renamed.pattern()).patterns), [1])
+
+        // A rename keeps the library. Another one is named, even if all its patterns match.
+        XCTAssertNil(contents.warning(for: try library.replacingPattern(renamed.pattern())))
+        let twin = VolcaLibrary(samples: library.samples, patterns: library.patterns, libraryID: "0123456789AB")
+        XCTAssertTrue(try XCTUnwrap(contents.warning(for: twin)).contains("“Set”"))
 
         let text = String(decoding: try Data(contentsOf: url), as: UTF8.self)
         for (from, to) in [("\"tempo\" : 137", "\"tempo\" : 20"), ("\"repeats\" : 2", "\"repeats\" : 0"),
@@ -333,6 +338,7 @@ final class VolcaSongTests: XCTestCase {
         let contents = try VolcaSongFile.decode(Data(old.utf8))
         XCTAssertEqual(contents.song.sections.map(\.patternID), [1])
         XCTAssertEqual(contents.song.sections.map(\.repeats), [3])
+        XCTAssertTrue(try XCTUnwrap(contents.warning(for: .empty())).contains("pattern 02"))
         XCTAssertTrue(VolcaSongFile.isSong(URL(fileURLWithPath: "/a/Night.vdsong")))
         XCTAssertTrue(VolcaSongFile.isSong(URL(fileURLWithPath: "/a/Night.volcasong")))
         XCTAssertFalse(VolcaSongFile.isSong(URL(fileURLWithPath: "/a/Night.vlcspllib")))

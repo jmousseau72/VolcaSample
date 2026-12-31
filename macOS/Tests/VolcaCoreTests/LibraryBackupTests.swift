@@ -32,7 +32,7 @@ final class LibraryBackupTests: XCTestCase {
         try edit.setHit(part: 0, step: 0, enabled: true)
         library = library.replacingPattern(try edit.pattern())
         let song = VolcaSong(name: "Night", tempo: 118, sections: [.init(patternID: 0, repeats: 2)])
-        let data = try VolcaSongFile.encode(song, patterns: library.patterns)
+        let data = try VolcaSongFile.encode(song, library: library)
         let songs = [LibraryBackup.Song(fileName: "Night", data: data, rendered: song),
                      LibraryBackup.Song(fileName: "Night", data: data, rendered: nil)]
         let date = Date(timeIntervalSince1970: 1_790_000_000)

@@ -288,6 +288,8 @@ final class MIDIConnection: ObservableObject {
             return
         }
         Task {
+            // The first Volca check can start between the double-click and this task.
+            if library == nil, isBusy { waitingLibrary = url; return }
             guard canOpenLibrary, await confirmLibraryReplacement(action: "Open Library"), canOpenLibrary else { return }
             fileOperation = "Opening \(url.lastPathComponent)…"
             fileError = nil

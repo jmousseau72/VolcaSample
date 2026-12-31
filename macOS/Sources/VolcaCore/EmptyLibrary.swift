@@ -8,7 +8,7 @@ public extension VolcaLibrary {
                             patterns: try (0..<16).map { id in
                                 try PatternEdit(blankIn: VolcaPattern(id: id, raw: blankSequence), name: VolcaPattern.defaultName,
                                                 stepCount: 16, sampleSlots: Array(0..<10)).pattern()
-                            })
+                            }, libraryID: newID())
     }
 
     /// The bytes that the Volca's own patterns have in common. `PatternEdit` fills in the rest.

@@ -263,18 +263,31 @@ public struct VolcaLibrary: Equatable, Sendable {
     /// Optional metadata stored in .vlcspllib files, beyond the device's sample/pattern settings.
     public let sampleNotes: [Int: SampleNotes]
     public let patternComments: [Int: String]
+    /// Stays the same while a library is edited, saved and copied, so that songs know their library.
+    public let libraryID: String
 
     init(samples: [VolcaSample], patterns: [VolcaPattern], readAt: Date = Date(),
-         sampleNotes: [Int: SampleNotes] = [:], patternComments: [Int: String] = [:]) {
+         sampleNotes: [Int: SampleNotes] = [:], patternComments: [Int: String] = [:], libraryID: String? = nil) {
         self.samples = samples
         self.patterns = patterns
         self.readAt = readAt
         self.sampleNotes = sampleNotes
         self.patternComments = patternComments
+        self.libraryID = libraryID ?? Self.derivedID(samples: samples, patterns: patterns)
         audioBytes = samples.reduce(0) { $0 + $1.audioByteCount }
         occupiedCount = samples.filter { !$0.isEmpty }.count
         downloadedAudioBytes = samples.reduce(0) { $0 + $1.pcm.count }
         downloadedAudioCount = samples.filter(\.hasAudio).count
+    }
+
+    static func newID() -> String { String(UUID().uuidString.filter(\.isHexDigit).prefix(12)) }
+
+    /// The ID of a library that has none yet. The same contents always give the same one.
+    private static func derivedID(samples: [VolcaSample], patterns: [VolcaPattern]) -> String {
+        var hash = SHA256()
+        for pattern in patterns { hash.update(data: pattern.raw) }
+        for sample in samples where !sample.isEmpty { hash.update(data: Data("\(sample.id) \(sample.header.frameCount) \(sample.header.name)\n".utf8)) }
+        return hash.finalize().prefix(6).map { String(format: "%02X", $0) }.joined()
     }
 
     public var isComplete: Bool {
@@ -312,13 +325,13 @@ public struct VolcaLibrary: Equatable, Sendable {
         if sample.isEmpty && !prior.isEmpty || (sample.header.name != prior.header.name && sample.pcm != prior.pcm) {
             notes.removeValue(forKey: sample.id)
         }
-        return VolcaLibrary(samples: updated, patterns: patterns, readAt: readAt, sampleNotes: notes, patternComments: patternComments)
+        return VolcaLibrary(samples: updated, patterns: patterns, readAt: readAt, sampleNotes: notes, patternComments: patternComments, libraryID: libraryID)
     }
 
     public func replacingPattern(_ pattern: VolcaPattern) -> VolcaLibrary {
         var updated = patterns
         updated[pattern.id] = pattern
-        return VolcaLibrary(samples: samples, patterns: updated, readAt: readAt, sampleNotes: sampleNotes, patternComments: patternComments)
+        return VolcaLibrary(samples: samples, patterns: updated, readAt: readAt, sampleNotes: sampleNotes, patternComments: patternComments, libraryID: libraryID)
     }
 }
 

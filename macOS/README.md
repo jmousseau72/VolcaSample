@@ -13,7 +13,7 @@ open build/macOS/VolcaSample.app
 
 The script uses the release configuration and signs the application bundle ad hoc for local use. If the standalone Command Line Tools are selected and XCTest is unavailable, select the installed Xcode toolchain for the command with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. See [build instructions](../docs/BUILD.md#build-the-native-macos-app).
 
-Run the tests with `swift test --package-path macOS`. All 88 tests passed for this milestone. They cover identification, stale echoes, fragmented SysEx, MIDI 1.0 Universal MIDI Packet framing, endpoint pairing, KORG 7-bit packing, catalog and PCM reads, sample conversion and editing, library archives, blank pattern initialization, part and step editing, preview effects, WAV mixes and stems, MIDI export/import and verified device writes. The automated suite uses generated fixtures and simulated transfers, so it can run without a connected Volca. See [native macOS validation](../docs/TESTING.md#native-macos-validation) for physical device checks.
+Run the tests with `swift test --package-path macOS`. All 89 tests passed for this milestone. They cover identification, stale echoes, fragmented SysEx, MIDI 1.0 Universal MIDI Packet framing, endpoint pairing, KORG 7-bit packing, catalog and PCM reads, sample conversion and editing, library archives, blank pattern initialization, part and step editing, preview effects, WAV mixes and stems, MIDI export/import and verified device writes. The automated suite uses generated fixtures and simulated transfers, so it can run without a connected Volca. See [native macOS validation](../docs/TESTING.md#native-macos-validation) for physical device checks.
 
 ## Quick start
 
@@ -89,7 +89,7 @@ The effects tests verify pitch-rate changes in both directions, four-point motio
 - A song stores pattern slots, not copies. Editing a pattern changes every section that uses it.
 - The colored dot is where the song is: it follows playback, and edits go there. While the song plays, a ring runs around it once for each pass of the pattern. Beside Play, the small buttons stop, go to the previous section, and go to the next section. Pause keeps the exact place. Stop keeps the section, and pressing it again goes back to the first one.
 - A new song starts with a random name. Click the name to type your own, or the dice for another random one.
-- **File → Save Song** (Option+Command+S) writes a separate `.volcasong` file, because the KORG library format has no place for songs. Keep it with the library it was made from. The app says when the patterns in the open library have other names.
+- **File → Save Song** (Option+Command+S) writes a separate `.volcasong` file, because the KORG library format has no place for songs. Keep it with the library it was made from. Each song stores the ID of its library and the app warns when another one is open. The ID is written at the end of the first pattern's comment in the `.vlcspllib` file, and copies of a library keep it. Songs saved before this are compared by pattern name.
 - The Volca has no song mode that VolcaSample can write to, so songs are never sent to it.
 
 **File → Export Song** has four commands:

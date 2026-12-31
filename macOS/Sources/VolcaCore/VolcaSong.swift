@@ -69,7 +69,7 @@ public enum VolcaSongFile {
         struct Section: Codable {
             /// One-based, as shown on the Volca and in the app.
             let pattern: Int
-            /// Only used to notice that a different library is open.
+            /// Used to notice another library when the song has no library ID.
             let patternName: String
             let repeats: Int
         }
@@ -78,12 +78,30 @@ public enum VolcaSongFile {
         let name: String
         let tempo: Int
         let sections: [Section]
+        /// Missing in songs saved before libraries had an ID.
+        let libraryID: String?
+        let libraryName: String?
     }
 
     public struct Contents: Equatable, Sendable {
         public let song: VolcaSong
         /// Pattern names when the song was saved, by zero-based slot.
         public let patternNames: [Int: String]
+        /// The library the song was saved with.
+        public let libraryID: String?
+        public let libraryName: String?
+
+        /// Why the song may not sound as it was made with this library. Nil when it belongs to it.
+        public func warning(for library: VolcaLibrary) -> String? {
+            if let libraryID {
+                guard libraryID != library.libraryID else { return nil }
+                let name = libraryName.map { ", “\($0)”" } ?? ""
+                return "This song was made with another library\(name). It plays the patterns in the open library instead."
+            }
+            let slots = renamedPatterns(in: library.patterns).map { String(format: "%02d", $0 + 1) }
+            return slots.isEmpty ? nil
+                : "This library has other names for pattern\(slots.count == 1 ? "" : "s") \(slots.joined(separator: ", ")). The song may have been made with another library."
+        }
 
         /// Slots whose pattern has another name in this library.
         public func renamedPatterns(in patterns: [VolcaPattern]) -> [Int] {
@@ -93,14 +111,15 @@ public enum VolcaSongFile {
 
     public static func isSong(_ url: URL) -> Bool { [fileExtension, oldFileExtension].contains(url.pathExtension.lowercased()) }
 
-    public static func encode(_ song: VolcaSong, patterns: [VolcaPattern]) throws -> Data {
+    public static func encode(_ song: VolcaSong, library: VolcaLibrary, libraryName: String? = nil) throws -> Data {
         let sections = try song.sections.map { section in
-            guard let pattern = patterns.first(where: { $0.id == section.patternID }) else { throw VolcaSongError.missingPattern(section.patternID) }
+            guard let pattern = library.patterns.first(where: { $0.id == section.patternID }) else { throw VolcaSongError.missingPattern(section.patternID) }
             return Document.Section(pattern: section.patternID + 1, patternName: pattern.name, repeats: section.repeats)
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(Document(format: format, version: 1, name: song.name, tempo: song.tempo, sections: sections))
+        return try encoder.encode(Document(format: format, version: 1, name: song.name, tempo: song.tempo, sections: sections,
+                                           libraryID: library.libraryID, libraryName: libraryName))
     }
 
     public static func decode(_ data: Data) throws -> Contents {
@@ -116,7 +135,7 @@ public enum VolcaSongFile {
         let song = VolcaSong(name: document.name, tempo: document.tempo,
                              sections: document.sections.map { .init(patternID: $0.pattern - 1, repeats: $0.repeats) })
         let names = Dictionary(document.sections.map { ($0.pattern - 1, $0.patternName) }, uniquingKeysWith: { first, _ in first })
-        return Contents(song: song, patternNames: names)
+        return Contents(song: song, patternNames: names, libraryID: document.libraryID, libraryName: document.libraryName)
     }
 
     public static func read(from url: URL) throws -> Contents {
@@ -128,10 +147,10 @@ public enum VolcaSongFile {
         return try decode(Data(contentsOf: url))
     }
 
-    public static func write(_ song: VolcaSong, patterns: [VolcaPattern], to url: URL) throws {
+    public static func write(_ song: VolcaSong, library: VolcaLibrary, libraryName: String? = nil, to url: URL) throws {
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        try encode(song, patterns: patterns).write(to: url, options: .atomic)
+        try encode(song, library: library, libraryName: libraryName).write(to: url, options: .atomic)
     }
 }
 

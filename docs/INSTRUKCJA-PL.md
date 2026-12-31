@@ -20,7 +20,7 @@ open build/macOS/VolcaSample.app
 5. Jeśli bibliotekę otwarto z dysku, użyj **Compare**. Wybierz **Send** i sprawdź numery slotów i patternów. Aplikacja weryfikuje pełne dane po ponownym odczycie. Sample są wysyłane przed patternami.
 6. Eksportuj pliki WAV sampli, miksy patternów, osobne pliki stem lub MIDI całych patternów i tracków. Opcje **Batch WAV Export…** i **Batch MIDI Export…** obejmują całą bibliotekę.
 
-Wersja macOS jest na etapie rozwoju. Wszystkie 88 testów automatycznych przeszło pomyślnie. Próby na urządzeniu potwierdziły odczyt biblioteki, konwersję i transfer sampli oraz import MIDI i tworzenie nowych patternów z pełną weryfikacją. Tymczasowe zmiany na Volce zostały cofnięte. Szczegóły i instrukcje znajdują się w [dokumentacji macOS](../macOS/README.md) i [opisie testów](TESTING.md#native-macos-validation).
+Wersja macOS jest na etapie rozwoju. Wszystkie 89 testów automatycznych przeszło pomyślnie. Próby na urządzeniu potwierdziły odczyt biblioteki, konwersję i transfer sampli oraz import MIDI i tworzenie nowych patternów z pełną weryfikacją. Tymczasowe zmiany na Volce zostały cofnięte. Szczegóły i instrukcje znajdują się w [dokumentacji macOS](../macOS/README.md) i [opisie testów](TESTING.md#native-macos-validation).
 
 ## Wersja Windows 0.2.75 beta i Web (oryginalny VolcaDesk)
 

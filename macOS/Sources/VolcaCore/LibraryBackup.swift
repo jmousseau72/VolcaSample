@@ -17,10 +17,10 @@ public enum LibraryBackup {
         }
 
         /// A saved song file, copied as it is.
-        public init(contentsOf url: URL, patterns: [VolcaPattern]) throws {
+        public init(contentsOf url: URL, library: VolcaLibrary) throws {
             let data = try Data(contentsOf: url)
             let contents = try VolcaSongFile.decode(data)
-            let matches = contents.renamedPatterns(in: patterns).isEmpty && !contents.song.sections.isEmpty
+            let matches = contents.warning(for: library) == nil && !contents.song.sections.isEmpty
             self.init(fileName: url.deletingPathExtension().lastPathComponent, data: data, rendered: matches ? contents.song : nil)
         }
     }

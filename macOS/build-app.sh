@@ -20,7 +20,7 @@ if ! xcrun actool "$project_dir/Icons/AppIcon.icon" --compile "$icon_dir" --app-
     cat "$icon_dir/actool.log" >&2
     exit 1
 fi
-cp "$icon_dir/Assets.car" "$project_dir/Icons/AppIcon.icns" "$project_dir/Icons/Library.icns" "$project_dir/Icons/Song.icns" "$app_dir/Contents/Resources/"
+cp "$icon_dir/Assets.car" "$project_dir/Icons/AppIcon.icns" "$project_dir/Icons/Library.icns" "$project_dir/Icons/SongFile.icns" "$app_dir/Contents/Resources/"
 cp "$project_dir/Info.plist" "$app_dir/Contents/Info.plist"
 cp "$project_dir/../LICENSE" "$app_dir/Contents/Resources/VolcaSample-LICENSE.txt"
 codesign --force --sign - "$app_dir"
